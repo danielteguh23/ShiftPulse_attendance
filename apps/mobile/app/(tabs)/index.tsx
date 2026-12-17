@@ -704,60 +704,75 @@ export default function AttendanceHomeScreen() {
             </Text>
           </Pressable>
 
-          {/* Break Tracking Row (visible after Clock-In and before Clock-Out) */}
-          {hasClockedIn && !hasClockedOut && todayAttendance ? (
-            <View
-              style={[
-                styles.breakRow,
-                {
-                  backgroundColor: palette.surfaceElevated,
-                  borderColor: isOnBreak ? palette.warningBorder : palette.border,
-                },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-                  {isOnBreak
-                    ? isEn
-                      ? 'Currently on Break'
-                      : 'Sedang Istirahat'
-                    : isEn
-                      ? 'Work Break'
-                      : 'Waktu Istirahat'}
-                </Text>
-                <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                  {isOnBreak && todayAttendance.breakStartTime
-                    ? isEn
-                      ? `Started at ${formatTimeHHmm(todayAttendance.breakStartTime)}`
-                      : `Dimulai pukul ${formatTimeHHmm(todayAttendance.breakStartTime)}`
-                    : completedBreakMins > 0
+          {/* Break Tracking Row (always visible so employees can see break status before/during/after shift) */}
+          <View
+            style={[
+              styles.breakRow,
+              {
+                backgroundColor: palette.surfaceElevated,
+                borderColor: isOnBreak ? palette.warningBorder : palette.border,
+              },
+            ]}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                {isOnBreak
+                  ? isEn
+                    ? 'Currently on Break'
+                    : 'Sedang Istirahat'
+                  : isEn
+                    ? 'Work Break'
+                    : 'Waktu Istirahat'}
+              </Text>
+              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                {!hasClockedIn
+                  ? isEn
+                    ? 'Clock in first to track break duration'
+                    : 'Lakukan Clock-In terlebih dahulu untuk mencatat istirahat'
+                  : hasClockedOut
+                    ? completedBreakMins > 0
                       ? isEn
-                        ? `Recorded break: ${completedBreakMins}m`
-                        : `Istirahat tercatat: ${completedBreakMins} menit`
+                        ? `Total break today: ${completedBreakMins}m`
+                        : `Total istirahat hari ini: ${completedBreakMins} menit`
                       : isEn
-                        ? 'Track break duration for accurate net work hours'
-                        : 'Catat istirahat untuk hitung jam kerja bersih'}
-                </Text>
-              </View>
-              <AppButton
-                label={
-                  isOnBreak
-                    ? isEn
-                      ? 'End Break'
-                      : 'Selesai Istirahat'
-                    : isEn
-                      ? 'Start Break'
-                      : 'Mulai Istirahat'
-                }
-                variant={isOnBreak ? 'primary' : 'secondary'}
-                loading={isUpdatingBreak}
-                loadingLabel={isEn ? 'Saving...' : 'Menyimpan...'}
-                onPress={() => {
-                  void handleBreakToggle(isOnBreak ? 'END' : 'START');
-                }}
-              />
+                        ? 'Shift completed without recorded break'
+                        : 'Shift selesai tanpa catatan istirahat'
+                    : !todayAttendance
+                      ? isEn
+                        ? 'Available once offline Clock-In is synced'
+                        : 'Tersedia setelah Clock-In offline tersinkronisasi'
+                      : isOnBreak && todayAttendance.breakStartTime
+                        ? isEn
+                          ? `Started at ${formatTimeHHmm(todayAttendance.breakStartTime)}`
+                          : `Dimulai pukul ${formatTimeHHmm(todayAttendance.breakStartTime)}`
+                        : completedBreakMins > 0
+                          ? isEn
+                            ? `Recorded break: ${completedBreakMins}m`
+                            : `Istirahat tercatat: ${completedBreakMins} menit`
+                          : isEn
+                            ? 'Track break duration for accurate net work hours'
+                            : 'Catat istirahat untuk hitung jam kerja bersih'}
+              </Text>
             </View>
-          ) : null}
+            <AppButton
+              label={
+                isOnBreak
+                  ? isEn
+                    ? 'End Break'
+                    : 'Selesai Istirahat'
+                  : isEn
+                    ? 'Start Break'
+                    : 'Mulai Istirahat'
+              }
+              variant={isOnBreak ? 'primary' : 'secondary'}
+              disabled={!hasClockedIn || hasClockedOut || !todayAttendance}
+              loading={isUpdatingBreak}
+              loadingLabel={isEn ? 'Saving...' : 'Menyimpan...'}
+              onPress={() => {
+                void handleBreakToggle(isOnBreak ? 'END' : 'START');
+              }}
+            />
+          </View>
 
           <View style={styles.jamKerjaWrap}>
             <View style={styles.jamKerjaHeader}>
