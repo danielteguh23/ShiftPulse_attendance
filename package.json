@@ -1,0 +1,26 @@
+{
+  "name": "shiftpulse-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShiftPulse: Multi-Tenant Geofenced & Offline-First Workforce Attendance Monorepo",
+  "scripts": {
+    "dev:api": "npm --prefix apps/api run dev",
+    "build:api": "npm --prefix apps/api run build",
+    "start:api": "npm --prefix apps/api run start",
+    "typecheck:api": "npm --prefix apps/api run typecheck",
+    "test:api": "npm --prefix apps/api run test",
+    "db:generate": "npm --prefix apps/api run db:generate",
+    "db:push": "npm --prefix apps/api run db:push",
+    "db:migrate": "npm --prefix apps/api run db:migrate",
+    "db:seed": "npm --prefix apps/api run db:seed",
+    "dev:mobile": "npm --prefix apps/mobile run start",
+    "typecheck:mobile": "npm --prefix apps/mobile run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23"
+  }
+}

@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  ON_TIME
+  LATE
+  REMOTE
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Tenant {
+  id            String         @id @default(uuid())
+  name          String
+  createdAt     DateTime       @default(now())
+  branches      Branch[]
+  users         User[]
+  shifts        Shift[]
+  logs          Attendance[]
+  leaveRequests LeaveRequest[]
+  announcements Announcement[]
+}
+
+model Branch {
+  id           String       @id @default(uuid())
+  tenantId     String
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name         String
+  address      String
+  latitude     Float
+  longitude    Float
+  radiusMeters Int          @default(100)
+  users        User[]
+  logs         Attendance[]
+
+  @@index([tenantId])
+}
+
+model User {
+  id             String         @id @default(uuid())
+  tenantId       String
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId       String?
+  branch         Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  shiftId        String?
+  shift          Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  fullName       String
+  email          String         @unique
+  passwordHash   String
+  role                Role           @default(EMPLOYEE)
+  isRemoteWorker      Boolean        @default(false)
+  baseSalary          Int            @default(6500000)
+  attendanceAllowance Int            @default(500000)
+  attendances         Attendance[]
+  requests            LeaveRequest[]
+  announcements       Announcement[]
+  createdAt           DateTime       @default(now())
+
+  @@index([tenantId])
+  @@index([tenantId, role])
+}
+
+model Shift {
+  id              String @id @default(uuid())
+  tenantId        String
+  tenant          Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name            String
+  startTime       String // 24-hour HH:mm format in branch local time
+  endTime         String // 24-hour HH:mm format in branch local time
+  gracePeriodMins Int    @default(15)
+  users           User[]
+
+  @@index([tenantId])
+}
+
+model Attendance {
+  id                  String           @id @default(uuid())
+  idempotencyKey      String           @unique // Client-generated UUID v4 preventing duplicate offline sync writes
+  tenantId            String
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId            String
+  branch              Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  date                DateTime         @db.Date
+  clockInTime         DateTime
+  clockInLat          Float
+  clockInLng          Float
+  clockInDistanceM    Float
+  clockInPhotoUrl     String
+  clockOutTime        DateTime?
+  clockOutLat         Float?
+  clockOutLng         Float?
+  clockOutPhotoUrl    String?
+  breakStartTime      DateTime?
+  breakEndTime        DateTime?
+  breakDurationMins   Int              @default(0)
+  status              AttendanceStatus @default(ON_TIME)
+  lateMinutes         Int              @default(0)
+  isSyncedFromOffline Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+
+  @@unique([userId, date])
+  @@index([tenantId, date])
+}
+
+model LeaveRequest {
+  id         String        @id @default(uuid())
+  tenantId   String
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String        // SICK | ANNUAL_LEAVE | CLOCK_CORRECTION | OVERTIME
+  startDate  DateTime      @db.Date
+  endDate    DateTime      @db.Date
+  reason            String
+  correctedClockIn  String?       // Optional HH:mm for CLOCK_CORRECTION
+  correctedClockOut String?       // Optional HH:mm for CLOCK_CORRECTION
+  status            RequestStatus @default(PENDING)
+  reviewedBy String?
+  createdAt  DateTime      @default(now())
+
+  @@index([tenantId, status])
+  @@index([userId])
+}
+
+model Announcement {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
