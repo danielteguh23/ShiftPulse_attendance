@@ -38,7 +38,15 @@ Thumbs.db
 coverage/
 .neon
 
-# Local AI agent tooling
+# Local AI agent tooling & internal notes
 .agent/
 .agents/
 .gemini/
+PRD_shiftpulse.md
+PRODUCT.md
+instruction_ShiftPulse.md
+contohabsen.webp
+shiftpulse.jpeg
+shiftpulse-thumbnail*.jpg
+shiftpulse-feature-*.jpg
+apps/mobile/*.backup.json
