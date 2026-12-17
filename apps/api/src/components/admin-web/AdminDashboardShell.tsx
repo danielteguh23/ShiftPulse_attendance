@@ -20,7 +20,14 @@ import {
 } from '@/components/admin-web/adminApi';
 import { AdminLoginView } from '@/components/admin-web/AdminLoginView';
 import {
+  AnalyticsTab,
+  PayrollTab,
+  RosterAndSwapTab,
+} from '@/components/admin-web/AdminExtraTabs';
+import {
   IconApprovals,
+  IconCalendarGrid,
+  IconChart,
   IconClock,
   IconDownload,
   IconEmployees,
@@ -30,6 +37,7 @@ import {
   IconShield,
   IconSunMoon,
   IconTeam,
+  IconWallet,
 } from '@/components/admin-web/WebAdminIcons';
 
 function getInitials(name: string): string {
@@ -55,11 +63,14 @@ function SkeletonRows({ count = 4 }: { count?: number }) {
 
 type AdminTab =
   | 'TEAM'
+  | 'ANALYTICS'
   | 'APPROVALS'
+  | 'ROSTER'
   | 'ANNOUNCEMENTS'
   | 'BRANCHES'
   | 'SHIFTS'
   | 'EMPLOYEES'
+  | 'PAYROLL'
   | 'AUDIT';
 
 type TeamFilter = 'ALL' | 'PRESENT' | 'LATE' | 'ON_LEAVE' | 'ABSENT';
@@ -589,11 +600,23 @@ export function AdminDashboardShell() {
       icon: <IconTeam />,
     },
     {
+      id: 'ANALYTICS',
+      group: 'OPS',
+      label: isEn ? 'Analytics' : 'Analitik',
+      icon: <IconChart />,
+    },
+    {
       id: 'APPROVALS',
       group: 'OPS',
       label: isEn ? 'Approvals' : 'Persetujuan',
       icon: <IconApprovals />,
       badge: pendingRequests.length,
+    },
+    {
+      id: 'ROSTER',
+      group: 'OPS',
+      label: isEn ? 'Roster & Swaps' : 'Roster & Tukar Shift',
+      icon: <IconCalendarGrid />,
     },
     {
       id: 'ANNOUNCEMENTS',
@@ -624,6 +647,12 @@ export function AdminDashboardShell() {
             group: 'MGMT' as const,
             label: isEn ? 'Employees' : 'Karyawan',
             icon: <IconEmployees />,
+          },
+          {
+            id: 'PAYROLL' as const,
+            group: 'MGMT' as const,
+            label: 'Payroll',
+            icon: <IconWallet />,
           },
         ]
       : []),
@@ -1525,6 +1554,31 @@ export function AdminDashboardShell() {
                 </div>
               )}
             </>
+          ) : null}
+
+          {/* TAB: ANALYTICS */}
+          {activeTab === 'ANALYTICS' ? (
+            <AnalyticsTab isEn={isEn} onToast={showToast} />
+          ) : null}
+
+          {/* TAB: ROSTER & SHIFT SWAPS */}
+          {activeTab === 'ROSTER' ? (
+            <RosterAndSwapTab
+              isEn={isEn}
+              canEditRoster={canManageBranches}
+              onToast={showToast}
+            />
+          ) : null}
+
+          {/* TAB: PAYROLL (ADMIN & HR) */}
+          {activeTab === 'PAYROLL' && isAdmin ? (
+            <PayrollTab
+              user={user}
+              isEn={isEn}
+              month={exportMonth}
+              onChangeMonth={setExportMonth}
+              onToast={showToast}
+            />
           ) : null}
 
           {/* TAB 2: APPROVALS */}

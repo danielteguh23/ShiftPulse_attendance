@@ -212,7 +212,7 @@ async function refreshTokenFlow(): Promise<string | null> {
 export async function adminFetch<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     requiresAuth?: boolean;
   } = {},

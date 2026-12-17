@@ -41,6 +41,8 @@ model Tenant {
   leaveRequests LeaveRequest[]
   announcements Announcement[]
   auditLogs     AuditLog[]
+  shiftRosters  ShiftRoster[]
+  shiftSwaps    ShiftSwapRequest[]
 }
 
 model Branch {
@@ -76,6 +78,9 @@ model User {
   attendances         Attendance[]
   requests            LeaveRequest[]
   announcements       Announcement[]
+  shiftRosters        ShiftRoster[]
+  requestedSwaps      ShiftSwapRequest[] @relation("SwapRequester")
+  receivedSwaps       ShiftSwapRequest[] @relation("SwapTarget")
   createdAt           DateTime       @default(now())
 
   @@index([tenantId])
@@ -89,8 +94,9 @@ model Shift {
   name            String
   startTime       String // 24-hour HH:mm format in branch local time
   endTime         String // 24-hour HH:mm format in branch local time
-  gracePeriodMins Int    @default(15)
+  gracePeriodMins Int           @default(15)
   users           User[]
+  rosters         ShiftRoster[]
 
   @@index([tenantId])
 }
@@ -172,4 +178,36 @@ model AuditLog {
   createdAt   DateTime @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+model ShiftRoster {
+  id        String  @id @default(uuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayOfWeek Int     // 1 = Mon .. 7 = Sun
+  shiftId   String? // null = Day Off
+  shift     Shift?  @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dayOfWeek])
+  @@index([tenantId])
+}
+
+model ShiftSwapRequest {
+  id           String        @id @default(uuid())
+  tenantId     String
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  requesterId  String
+  requester    User          @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  targetUserId String
+  targetUser   User          @relation("SwapTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  date         DateTime      @db.Date
+  reason       String
+  status       RequestStatus @default(PENDING)
+  reviewedBy   String?
+  createdAt    DateTime      @default(now())
+
+  @@index([tenantId, status])
+  @@index([requesterId])
 }

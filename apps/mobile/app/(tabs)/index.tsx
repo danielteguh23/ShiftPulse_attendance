@@ -26,6 +26,7 @@ import {
 } from '@/components/BrandIcons';
 import {
   AppButton,
+  AppTextInput,
   StateNotice,
   StatusBadge,
 } from '@/components/AppPrimitives';
@@ -38,8 +39,13 @@ import {
   type AnnouncementRecord,
 } from '@/services/announcementService';
 import {
+  createShiftSwap,
+  fetchEmployeeRoster,
   fetchMonthlySummary,
+  fetchShiftSwaps,
   submitBreakAction,
+  type EmployeeRosterData,
+  type MobileShiftSwapRecord,
   type MonthlySummary,
 } from '@/services/attendanceService';
 import { useAuthStore } from '@/stores/authStore';
@@ -48,10 +54,16 @@ import { useShiftStore } from '@/stores/shiftStore';
 import { useThemeStore } from '@/stores/themeStore';
 import { RADII } from '@/theme/palette';
 import type { OfflineQueueAction } from '@/types/attendance';
-import { formatTimeHHmm, toLocalDateKey } from '@/utils/date';
+import { formatTimeHHmm, toLocalDateKey, toYearMonthKey } from '@/utils/date';
 
 const WEEKDAY_LABELS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const WEEKDAY_LABELS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function shiftMonthKey(ym: string, delta: number): string {
+  const [y, m] = ym.split('-');
+  const dt = new Date(Number(y), Number(m) - 1 + delta, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+}
 
 export default function AttendanceHomeScreen() {
   const router = useRouter();
@@ -83,6 +95,16 @@ export default function AttendanceHomeScreen() {
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary | null>(
     null,
   );
+  const [slipMonth, setSlipMonth] = useState(() => toYearMonthKey());
+  const [slipSummary, setSlipSummary] = useState<MonthlySummary | null>(null);
+  const [isLoadingSlip, setIsLoadingSlip] = useState(false);
+  const [rosterData, setRosterData] = useState<EmployeeRosterData | null>(null);
+  const [shiftSwaps, setShiftSwaps] = useState<MobileShiftSwapRecord[]>([]);
+  const [swapTargetId, setSwapTargetId] = useState('');
+  const [swapDate, setSwapDate] = useState(() => toLocalDateKey());
+  const [swapReason, setSwapReason] = useState('');
+  const [swapFeedback, setSwapFeedback] = useState<string | null>(null);
+  const [isSubmittingSwap, setIsSubmittingSwap] = useState(false);
   const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
   const [activeAction, setActiveAction] =
     useState<OfflineQueueAction>('CLOCK_IN');
@@ -105,13 +127,40 @@ export default function AttendanceHomeScreen() {
     if (user) {
       void refreshAttendanceData(user.tenantId, user.id);
       void fetchMonthlySummary()
-        .then(setMonthlySummary)
+        .then((res) => {
+          setMonthlySummary(res);
+          setSlipSummary(res);
+        })
         .catch(() => {});
       void fetchAnnouncements()
         .then(setAnnouncements)
         .catch(() => {});
     }
   }, [user, refreshAttendanceData]);
+
+  useEffect(() => {
+    if (!slipGajiVisible) return;
+    setIsLoadingSlip(true);
+    void fetchMonthlySummary(slipMonth)
+      .then(setSlipSummary)
+      .catch(() => {})
+      .finally(() => setIsLoadingSlip(false));
+  }, [slipGajiVisible, slipMonth]);
+
+  useEffect(() => {
+    if (!jadwalModalVisible || !user) return;
+    void fetchEmployeeRoster(user.id)
+      .then((res) => {
+        setRosterData(res);
+        if (!swapTargetId && res.colleagues[0]) {
+          setSwapTargetId(res.colleagues[0].id);
+        }
+      })
+      .catch(() => {});
+    void fetchShiftSwaps()
+      .then(setShiftSwaps)
+      .catch(() => {});
+  }, [jadwalModalVisible, user, swapTargetId]);
 
   // Allow keyboard Escape dismissal for bottom sheet modals on Web (R-32).
   useEffect(() => {
@@ -360,15 +409,20 @@ export default function AttendanceHomeScreen() {
   };
 
   const handlePrintPayslip = async () => {
-    const periodLabel = new Date().toLocaleDateString(isEn ? 'en-US' : 'id-ID', {
-      month: 'long',
-      year: 'numeric',
-    });
-    const baseSalary = monthlySummary?.payslip?.baseSalary ?? 6_500_000;
-    const allowance = monthlySummary?.payslip?.attendanceAllowance ?? 500_000;
-    const overtimePay = monthlySummary?.payslip?.overtimePay ?? 0;
-    const lateDeduction = monthlySummary?.payslip?.lateDeduction ?? 0;
-    const netSalary = monthlySummary?.payslip?.netSalary ?? 7_000_000;
+    const activeSlip = slipSummary ?? monthlySummary;
+    const [sy, sm] = slipMonth.split('-');
+    const periodLabel = new Date(Number(sy), Number(sm) - 1, 1).toLocaleDateString(
+      isEn ? 'en-US' : 'id-ID',
+      {
+        month: 'long',
+        year: 'numeric',
+      },
+    );
+    const baseSalary = activeSlip?.payslip?.baseSalary ?? 6_500_000;
+    const allowance = activeSlip?.payslip?.attendanceAllowance ?? 500_000;
+    const overtimePay = activeSlip?.payslip?.overtimePay ?? 0;
+    const lateDeduction = activeSlip?.payslip?.lateDeduction ?? 0;
+    const netSalary = activeSlip?.payslip?.netSalary ?? 7_000_000;
 
     if (Platform.OS === 'web') {
       const win = (globalThis as unknown as { open?: (u?: string, t?: string) => Window | null }).open?.('', '_blank');
@@ -969,9 +1023,21 @@ export default function AttendanceHomeScreen() {
           ]}
         >
           <View style={styles.weekHeaderRow}>
-            <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-              {isEn ? 'This Week Attendance' : 'Kehadiran Minggu Ini'}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                {isEn ? 'This Week Attendance' : 'Kehadiran Minggu Ini'}
+              </Text>
+              {(monthlySummary?.punctualityStreak ?? 0) > 0 ? (
+                <StatusBadge
+                  label={
+                    isEn
+                      ? `${monthlySummary?.punctualityStreak}d On-Time Streak`
+                      : `Streak ${monthlySummary?.punctualityStreak} Hari Tepat`
+                  }
+                  tone="success"
+                />
+              ) : null}
+            </View>
             <Text style={[styles.clockLabel, { color: palette.accentSubtleText }]}>
               {isEn ? 'See History' : 'Lihat Riwayat'}
             </Text>
@@ -1450,7 +1516,7 @@ export default function AttendanceHomeScreen() {
         </View>
       </Modal>
 
-      {/* Modal Slip Gaji */}
+      {/* Modal Slip Gaji (Multi-Month) */}
       <Modal
         visible={slipGajiVisible}
         transparent
@@ -1459,22 +1525,60 @@ export default function AttendanceHomeScreen() {
       >
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
-            <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
-              {isEn ? 'Payslip' : 'Slip Gaji'}:{' '}
-              {new Date().toLocaleDateString(isEn ? 'en-US' : 'id-ID', {
-                month: 'long',
-                year: 'numeric',
-              })}
-            </Text>
+            <View style={styles.weekHeaderRow}>
+              <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+                {isEn ? 'Payslip' : 'Slip Gaji'}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={isEn ? 'Previous month' : 'Bulan sebelumnya'}
+                  onPress={() => setSlipMonth((m) => shiftMonthKey(m, -1))}
+                  style={[
+                    styles.miniStepBtn,
+                    {
+                      backgroundColor: palette.surfaceElevated,
+                      borderColor: palette.border,
+                    },
+                    webCursor,
+                  ]}
+                >
+                  <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                    {'<'}
+                  </Text>
+                </Pressable>
+                <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                  {slipMonth}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={isEn ? 'Next month' : 'Bulan berikutnya'}
+                  onPress={() => setSlipMonth((m) => shiftMonthKey(m, 1))}
+                  style={[
+                    styles.miniStepBtn,
+                    {
+                      backgroundColor: palette.surfaceElevated,
+                      borderColor: palette.border,
+                    },
+                    webCursor,
+                  ]}
+                >
+                  <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                    {'>'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
             <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
               {user.fullName} | {user.role}
+              {isLoadingSlip ? (isEn ? ' | Loading...' : ' | Memuat...') : ''}
             </Text>
             <View style={styles.slipRow}>
               <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
                 {isEn ? 'Base Salary' : 'Gaji Pokok'}
               </Text>
               <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-                Rp {(monthlySummary?.payslip?.baseSalary ?? 6_500_000).toLocaleString('id-ID')}
+                Rp {((slipSummary ?? monthlySummary)?.payslip?.baseSalary ?? 6_500_000).toLocaleString('id-ID')}
               </Text>
             </View>
             <View style={styles.slipRow}>
@@ -1482,7 +1586,7 @@ export default function AttendanceHomeScreen() {
                 {isEn ? 'Attendance Allowance' : 'Tunjangan Kehadiran'}
               </Text>
               <Text style={[styles.scheduleTitle, { color: palette.successText }]}>
-                + Rp {(monthlySummary?.payslip?.attendanceAllowance ?? 500_000).toLocaleString('id-ID')}
+                + Rp {((slipSummary ?? monthlySummary)?.payslip?.attendanceAllowance ?? 500_000).toLocaleString('id-ID')}
               </Text>
             </View>
             <View style={styles.slipRow}>
@@ -1490,7 +1594,7 @@ export default function AttendanceHomeScreen() {
                 {isEn ? 'Overtime Pay' : 'Uang Lembur'}
               </Text>
               <Text style={[styles.scheduleTitle, { color: palette.successText }]}>
-                + Rp {(monthlySummary?.payslip?.overtimePay ?? 0).toLocaleString('id-ID')}
+                + Rp {((slipSummary ?? monthlySummary)?.payslip?.overtimePay ?? 0).toLocaleString('id-ID')}
               </Text>
             </View>
             <View style={styles.slipRow}>
@@ -1498,7 +1602,7 @@ export default function AttendanceHomeScreen() {
                 {isEn ? 'Late Deduction' : 'Potongan Terlambat'}
               </Text>
               <Text style={[styles.scheduleTitle, { color: palette.dangerText }]}>
-                - Rp {(monthlySummary?.payslip?.lateDeduction ?? 0).toLocaleString('id-ID')}
+                - Rp {((slipSummary ?? monthlySummary)?.payslip?.lateDeduction ?? 0).toLocaleString('id-ID')}
               </Text>
             </View>
             <View
@@ -1511,7 +1615,7 @@ export default function AttendanceHomeScreen() {
                 {isEn ? 'Net Take-Home Pay' : 'Total Diterima'}
               </Text>
               <Text style={[styles.hariIniTitle, { color: palette.accentSubtleText }]}>
-                Rp {(monthlySummary?.payslip?.netSalary ?? 7_000_000).toLocaleString('id-ID')}
+                Rp {((slipSummary ?? monthlySummary)?.payslip?.netSalary ?? 7_000_000).toLocaleString('id-ID')}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -1536,7 +1640,7 @@ export default function AttendanceHomeScreen() {
         </View>
       </Modal>
 
-      {/* Modal Jadwal Shift */}
+      {/* Modal Jadwal Shift Mingguan & Tukar Shift */}
       <Modal
         visible={jadwalModalVisible}
         transparent
@@ -1544,48 +1648,178 @@ export default function AttendanceHomeScreen() {
         onRequestClose={() => setJadwalModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
-            <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
-              {isEn ? 'Active Shift Schedule' : 'Jadwal Shift Aktif'}
-            </Text>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Shift Name' : 'Nama Shift'}
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}>
+            <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+                {isEn ? 'Weekly Shift Roster & Swap' : 'Roster Shift Mingguan & Tukar Shift'}
               </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-                {user.shift?.name ?? (isEn ? 'Flexible Shift' : 'Shift Fleksibel')}
-              </Text>
+
+              {(rosterData?.days ?? []).map((day) => {
+                const dayLabel = (isEn ? WEEKDAY_LABELS_EN : WEEKDAY_LABELS_ID)[
+                  day.dayOfWeek - 1
+                ];
+                return (
+                  <View key={day.dayOfWeek} style={styles.slipRow}>
+                    <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                      {dayLabel}
+                    </Text>
+                    <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                      {day.shift
+                        ? `${day.shift.name} (${day.shift.startTime}-${day.shift.endTime})`
+                        : isEn
+                          ? 'Day Off'
+                          : 'Libur'}
+                    </Text>
+                  </View>
+                );
+              })}
+
+              {rosterData && rosterData.colleagues.length > 0 ? (
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopColor: palette.border,
+                    paddingTop: 12,
+                    gap: 10,
+                  }}
+                >
+                  <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                    {isEn ? 'Request Shift Swap' : 'Ajukan Tukar Shift'}
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    {rosterData.colleagues.map((col) => {
+                      const active = swapTargetId === col.id;
+                      return (
+                        <Pressable
+                          key={col.id}
+                          onPress={() => setSwapTargetId(col.id)}
+                          style={[
+                            styles.swapChip,
+                            {
+                              backgroundColor: active
+                                ? palette.accent
+                                : palette.surfaceElevated,
+                              borderColor: active
+                                ? palette.borderFocus
+                                : palette.border,
+                            },
+                            webCursor,
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? palette.accentText : palette.textPrimary,
+                              fontSize: 12,
+                              fontWeight: '700',
+                            }}
+                          >
+                            {col.fullName}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <AppTextInput
+                    label={isEn ? 'Swap Date (YYYY-MM-DD)' : 'Tanggal Tukar (YYYY-MM-DD)'}
+                    value={swapDate}
+                    onChangeText={setSwapDate}
+                    placeholder="2026-12-20"
+                  />
+                  <AppTextInput
+                    label={isEn ? 'Reason' : 'Alasan Tukar Shift'}
+                    value={swapReason}
+                    onChangeText={setSwapReason}
+                    placeholder={
+                      isEn ? 'Explain why you need to swap...' : 'Tuliskan alasan tukar shift...'
+                    }
+                  />
+                  {swapFeedback ? (
+                    <Text style={[styles.clockLabel, { color: palette.accentSubtleText }]}>
+                      {swapFeedback}
+                    </Text>
+                  ) : null}
+                  <AppButton
+                    label={isEn ? 'Submit Swap Request' : 'Kirim Pengajuan Tukar Shift'}
+                    variant="secondary"
+                    loading={isSubmittingSwap}
+                    loadingLabel={isEn ? 'Submitting...' : 'Mengirim...'}
+                    onPress={async () => {
+                      setSwapFeedback(null);
+                      if (!swapTargetId || swapReason.trim().length < 5) {
+                        setSwapFeedback(
+                          isEn
+                            ? 'Select a colleague and enter a reason (min 5 chars).'
+                            : 'Pilih rekan kerja dan isi alasan minimal 5 karakter.',
+                        );
+                        return;
+                      }
+                      setIsSubmittingSwap(true);
+                      try {
+                        const created = await createShiftSwap({
+                          targetUserId: swapTargetId,
+                          date: swapDate.trim(),
+                          reason: swapReason.trim(),
+                        });
+                        setShiftSwaps((prev) => [created, ...prev]);
+                        setSwapReason('');
+                        setSwapFeedback(
+                          isEn
+                            ? 'Shift swap request sent to supervisor.'
+                            : 'Pengajuan tukar shift terkirim ke supervisor.',
+                        );
+                      } catch (err) {
+                        setSwapFeedback(
+                          err instanceof Error
+                            ? err.message
+                            : isEn
+                              ? 'Failed to submit shift swap.'
+                              : 'Gagal mengirim tukar shift.',
+                        );
+                      } finally {
+                        setIsSubmittingSwap(false);
+                      }
+                    }}
+                  />
+                </View>
+              ) : null}
+
+              {shiftSwaps.length > 0 ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                    {isEn ? 'Recent Swap Requests' : 'Riwayat Tukar Shift'}
+                  </Text>
+                  {shiftSwaps.slice(0, 3).map((sw) => (
+                    <View key={sw.id} style={styles.slipRow}>
+                      <Text style={[styles.clockLabel, { color: palette.textPrimary }]}>
+                        {sw.date.slice(0, 10)} | {sw.targetUser.fullName}
+                      </Text>
+                      <StatusBadge
+                        label={sw.status}
+                        tone={
+                          sw.status === 'APPROVED'
+                            ? 'success'
+                            : sw.status === 'REJECTED'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <AppButton
+                label={isEn ? 'Close' : 'Tutup'}
+                variant="primary"
+                onPress={() => setJadwalModalVisible(false)}
+              />
             </View>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Working Hours' : 'Jam Kerja'}
-              </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-                {user.shift
-                  ? `${user.shift.startTime} - ${user.shift.endTime}`
-                  : isEn
-                    ? 'Flexible'
-                    : 'Fleksibel'}
-              </Text>
-            </View>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Assigned Branch' : 'Cabang Tugas'}
-              </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-                {user.isRemoteWorker
-                  ? isEn
-                    ? 'Remote / Field'
-                    : 'Remote / Lapangan'
-                  : (user.branch?.name ?? (isEn ? 'Not assigned' : 'Belum diatur'))}
-              </Text>
-            </View>
-            <AppButton
-              label={isEn ? 'Close' : 'Tutup'}
-              variant="primary"
-              onPress={() => setJadwalModalVisible(false)}
-            />
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </ScrollView>
@@ -1931,5 +2165,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  miniStepBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swapChip: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
   },
 });

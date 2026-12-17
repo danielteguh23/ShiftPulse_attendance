@@ -101,3 +101,34 @@ export function IconSunMoon({ isDark, size = 15 }: { isDark: boolean; size?: num
     </svg>
   );
 }
+
+export function IconChart({ size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="4" y="12" width="4" height="8" rx="1.2" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="10" y="7" width="4" height="13" rx="1.2" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="16" y="4" width="4" height="16" rx="1.2" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function IconWallet({ size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3.5" y="5.5" width="17" height="13" rx="3" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.9" />
+      <path d="M15.5 12h5M15.5 10.5v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="15.5" cy="12" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IconCalendarGrid({ size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="currentColor" fillOpacity="0.15" stroke="currentColor" strokeWidth="1.9" />
+      <path d="M3.5 10h17M8 3.2v3.3M16 3.2v3.3" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="9" cy="14.5" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="14.5" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}

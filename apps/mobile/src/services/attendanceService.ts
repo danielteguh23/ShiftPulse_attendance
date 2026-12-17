@@ -108,10 +108,12 @@ export async function downloadMonthlyAttendanceCsv(month?: string): Promise<stri
 }
 
 export interface MonthlySummary {
+  month?: string;
   presentDays: number;
   lateCount: number;
   overtimeHours: number;
   remainingLeaveDays: number;
+  punctualityStreak?: number;
   payslip?: {
     baseSalary: number;
     attendanceAllowance: number;
@@ -121,8 +123,66 @@ export interface MonthlySummary {
   };
 }
 
-export async function fetchMonthlySummary(): Promise<MonthlySummary> {
-  return apiRequest<MonthlySummary>('/api/attendance/summary', {
+export async function fetchMonthlySummary(month?: string): Promise<MonthlySummary> {
+  const query = month ? `?month=${encodeURIComponent(month)}` : '';
+  return apiRequest<MonthlySummary>(`/api/attendance/summary${query}`, {
     method: 'GET',
   });
+}
+
+export interface EmployeeRosterDay {
+  dayOfWeek: number;
+  isExplicit: boolean;
+  shift: { id: string; name: string; startTime: string; endTime: string } | null;
+}
+
+export interface EmployeeRosterData {
+  days: EmployeeRosterDay[];
+  colleagues: Array<{ id: string; fullName: string; branchName: string | null }>;
+}
+
+export async function fetchEmployeeRoster(
+  userId: string,
+): Promise<EmployeeRosterData> {
+  const res = await apiRequest<{
+    rows: Array<{ user: { id: string }; days: EmployeeRosterDay[] }>;
+    colleagues: Array<{ id: string; fullName: string; branchName: string | null }>;
+  }>('/api/roster', { method: 'GET' });
+  const myRow = res.rows.find((r) => r.user.id === userId) ?? res.rows[0];
+  return {
+    days: myRow?.days ?? [],
+    colleagues: res.colleagues ?? [],
+  };
+}
+
+export interface MobileShiftSwapRecord {
+  id: string;
+  date: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requester: { id: string; fullName: string };
+  targetUser: { id: string; fullName: string };
+}
+
+export async function fetchShiftSwaps(): Promise<MobileShiftSwapRecord[]> {
+  const res = await apiRequest<{ swaps: MobileShiftSwapRecord[] }>(
+    '/api/shift-swaps',
+    { method: 'GET' },
+  );
+  return res.swaps;
+}
+
+export async function createShiftSwap(input: {
+  targetUserId: string;
+  date: string;
+  reason: string;
+}): Promise<MobileShiftSwapRecord> {
+  const res = await apiRequest<{ swap: MobileShiftSwapRecord }>(
+    '/api/shift-swaps',
+    {
+      method: 'POST',
+      body: input,
+    },
+  );
+  return res.swap;
 }
