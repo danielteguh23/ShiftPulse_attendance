@@ -11,7 +11,11 @@ export async function OPTIONS() {
 export async function GET(req: Request) {
   try {
     const auth = await requireAuth(req);
-    const isManagerOrAdmin = auth.role === 'ADMIN' || auth.role === 'MANAGER';
+    const isManagerOrAdmin =
+      auth.role === 'ADMIN' ||
+      auth.role === 'HR' ||
+      auth.role === 'MANAGER' ||
+      auth.role === 'SUPERVISOR';
 
     const requests = await prisma.leaveRequest.findMany({
       where: {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { handleApiError, ok, parseJsonBody } from '@/lib/api-response';
+import { recordAuditLog } from '@/lib/audit';
 import { ApiError } from '@/lib/errors';
 import { prisma } from '@/lib/prisma';
 import { reviewLeaveRequestSchema } from '@/lib/validations/request';
@@ -25,7 +26,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN', 'MANAGER'] });
+    const auth = await requireAuth(req, {
+      roles: ['ADMIN', 'HR', 'MANAGER', 'SUPERVISOR'],
+    });
     const { id } = await context.params;
     const input = await parseJsonBody(req, reviewLeaveRequestSchema);
 
@@ -140,6 +143,19 @@ export async function PATCH(
         }
       }
     }
+
+    await recordAuditLog({
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      actorRole: auth.role,
+      action: input.status === 'APPROVED' ? 'APPROVE_REQUEST' : 'REJECT_REQUEST',
+      targetLabel: `${existing.type} (${existing.startDate.toISOString().slice(0, 10)})`,
+      details: input.reviewNote
+        ? `Note: ${input.reviewNote}`
+        : attendanceCorrected
+          ? 'Attendance record auto-corrected'
+          : undefined,
+    });
 
     return ok({ request: updated, attendanceCorrected });
   } catch (error) {

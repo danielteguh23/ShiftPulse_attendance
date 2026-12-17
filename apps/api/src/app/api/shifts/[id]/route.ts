@@ -22,7 +22,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const { id } = await context.params;
     const input = await parseJsonBody(req, updateShiftSchema);
 
@@ -68,7 +68,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const { id } = await context.params;
 
     const existing = await prisma.shift.findFirst({

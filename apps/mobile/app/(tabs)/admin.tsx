@@ -68,6 +68,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useThemeStore } from '@/stores/themeStore';
 import { RADII } from '@/theme/palette';
+import type { UserRole } from '@/types/auth';
 import type {
   MonthlyTeamRecapEntry,
   TeamMonitorEntry,
@@ -88,6 +89,16 @@ function shiftYearMonth(yearMonth: string, delta: number): string {
   const target = new Date(Number(yStr), Number(mStr) - 1 + delta, 1);
   return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`;
 }
+
+const ALL_ROLES: UserRole[] = [
+  'EMPLOYEE',
+  'STAFF',
+  'INTERN',
+  'SUPERVISOR',
+  'MANAGER',
+  'HR',
+  'ADMIN',
+];
 
 const RADIUS_PRESETS = [50, 80, 100, 150, 250, 500] as const;
 
@@ -189,15 +200,16 @@ export default function ManagerControlScreen() {
   const [newEmpName, setNewEmpName] = useState('');
   const [newEmpEmail, setNewEmpEmail] = useState('');
   const [newEmpPassword, setNewEmpPassword] = useState('');
-  const [newEmpRole, setNewEmpRole] = useState<'ADMIN' | 'MANAGER' | 'EMPLOYEE'>('EMPLOYEE');
+  const [newEmpRole, setNewEmpRole] = useState<UserRole>('EMPLOYEE');
   const [newEmpRemote, setNewEmpRemote] = useState(false);
   const [newEmpBranchId, setNewEmpBranchId] = useState<string | null>(null);
   const [newEmpShiftId, setNewEmpShiftId] = useState<string | null>(null);
   const [isCreatingEmployee, setIsCreatingEmployee] = useState(false);
   const [createEmpError, setCreateEmpError] = useState<string | null>(null);
 
-  const isAdmin = user?.role === 'ADMIN';
-  const isAuthorized = isAdmin || user?.role === 'MANAGER';
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'HR';
+  const isAuthorized =
+    isAdmin || user?.role === 'MANAGER' || user?.role === 'SUPERVISOR';
 
   const loadTeamMonitor = useCallback(async () => {
     setIsLoadingTeam(true);
@@ -1676,7 +1688,7 @@ export default function ManagerControlScreen() {
               {isEn ? 'Role & Work Mode' : 'Role & Mode Tugas'}
             </Text>
             <View style={styles.presetRow}>
-              {(['EMPLOYEE', 'MANAGER', 'ADMIN'] as const).map((r) => {
+              {ALL_ROLES.map((r) => {
                 const active = editingEmployee?.role === r;
                 return (
                   <Pressable
@@ -2163,7 +2175,7 @@ export default function ManagerControlScreen() {
                 {isEn ? 'Role & Work Mode' : 'Role & Mode Tugas'}
               </Text>
               <View style={styles.presetRow}>
-                {(['EMPLOYEE', 'MANAGER', 'ADMIN'] as const).map((r) => {
+                {ALL_ROLES.map((r) => {
                   const active = newEmpRole === r;
                   return (
                     <Pressable

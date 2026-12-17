@@ -34,7 +34,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN', 'MANAGER'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR', 'MANAGER'] });
     const input = await parseJsonBody(req, createBranchSchema);
 
     const branch = await prisma.branch.create({

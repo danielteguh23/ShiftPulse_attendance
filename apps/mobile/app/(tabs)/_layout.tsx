@@ -31,7 +31,10 @@ export default function TabsLayout() {
     useOfflineSync();
 
   const isManagerOrAdmin =
-    user?.role === 'ADMIN' || user?.role === 'MANAGER';
+    user?.role === 'ADMIN' ||
+    user?.role === 'HR' ||
+    user?.role === 'MANAGER' ||
+    user?.role === 'SUPERVISOR';
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>

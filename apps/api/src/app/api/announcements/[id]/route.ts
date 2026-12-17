@@ -12,7 +12,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN', 'MANAGER'] });
+    const auth = await requireAuth(req, {
+      roles: ['ADMIN', 'HR', 'MANAGER', 'SUPERVISOR'],
+    });
     const { id } = await context.params;
 
     const existing = await prisma.announcement.findFirst({

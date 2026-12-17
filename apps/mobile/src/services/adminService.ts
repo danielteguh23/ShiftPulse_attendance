@@ -1,4 +1,5 @@
 ﻿import { apiRequest } from '@/services/apiClient';
+import type { UserRole } from '@/types/auth';
 
 export interface ShiftRecord {
   id: string;
@@ -13,7 +14,7 @@ export interface EmployeeRecord {
   id: string;
   email: string;
   fullName: string;
-  role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+  role: UserRole;
   isRemoteWorker: boolean;
   baseSalary?: number;
   attendanceAllowance?: number;
@@ -76,7 +77,7 @@ export async function createEmployee(input: {
   fullName: string;
   email: string;
   password: string;
-  role: 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+  role: UserRole;
   isRemoteWorker: boolean;
   baseSalary?: number;
   attendanceAllowance?: number;
@@ -96,7 +97,7 @@ export async function updateEmployeeAssignment(
     branchId?: string | null;
     shiftId?: string | null;
     isRemoteWorker?: boolean;
-    role?: 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+    role?: UserRole;
     baseSalary?: number;
     attendanceAllowance?: number;
     newPassword?: string;

@@ -1,4 +1,11 @@
-export type UserRole = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+export type UserRole =
+  | 'ADMIN'
+  | 'HR'
+  | 'MANAGER'
+  | 'SUPERVISOR'
+  | 'STAFF'
+  | 'INTERN'
+  | 'EMPLOYEE';
 
 export interface TenantSummary {
   id: string;

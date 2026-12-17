@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { handleApiError, ok, parseJsonBody } from '@/lib/api-response';
+import { recordAuditLog } from '@/lib/audit';
 import { hashPassword } from '@/lib/password';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/middleware/auth';
@@ -9,7 +10,9 @@ const updateEmployeeSchema = z.object({
   branchId: z.string().uuid().nullable().optional(),
   shiftId: z.string().uuid().nullable().optional(),
   isRemoteWorker: z.boolean().optional(),
-  role: z.enum(['ADMIN', 'MANAGER', 'EMPLOYEE']).optional(),
+  role: z
+    .enum(['ADMIN', 'HR', 'MANAGER', 'SUPERVISOR', 'STAFF', 'INTERN', 'EMPLOYEE'])
+    .optional(),
   baseSalary: z.number().int().min(0).max(500_000_000).optional(),
   attendanceAllowance: z.number().int().min(0).max(100_000_000).optional(),
   newPassword: z.string().min(8).max(128).optional(),
@@ -24,7 +27,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const { id } = await context.params;
     const input = await parseJsonBody(req, updateEmployeeSchema);
 
@@ -103,6 +106,17 @@ export async function PATCH(
       },
     });
 
+    await recordAuditLog({
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      actorRole: auth.role,
+      action: passwordHash ? 'RESET_PASSWORD' : 'UPDATE_EMPLOYEE',
+      targetLabel: employee.fullName,
+      details: passwordHash
+        ? 'Temporary password set by Admin'
+        : `Role: ${employee.role}, Mode: ${employee.isRemoteWorker ? 'Remote' : 'On-Site'}`,
+    });
+
     return ok({ employee });
   } catch (error) {
     return handleApiError(error);
@@ -114,7 +128,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const { id } = await context.params;
 
     if (id === auth.userId) {
@@ -131,7 +145,7 @@ export async function DELETE(
 
     const existing = await prisma.user.findFirst({
       where: { id, tenantId: auth.tenantId },
-      select: { id: true },
+      select: { id: true, fullName: true },
     });
     if (!existing) {
       return NextResponse.json(
@@ -141,6 +155,13 @@ export async function DELETE(
     }
 
     await prisma.user.delete({ where: { id } });
+    await recordAuditLog({
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      actorRole: auth.role,
+      action: 'DELETE_EMPLOYEE',
+      targetLabel: existing.fullName,
+    });
     return ok({ deleted: true });
   } catch (error) {
     return handleApiError(error);

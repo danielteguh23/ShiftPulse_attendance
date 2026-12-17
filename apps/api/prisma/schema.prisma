@@ -10,7 +10,11 @@ datasource db {
 
 enum Role {
   ADMIN
+  HR
   MANAGER
+  SUPERVISOR
+  STAFF
+  INTERN
   EMPLOYEE
 }
 
@@ -36,6 +40,7 @@ model Tenant {
   logs          Attendance[]
   leaveRequests LeaveRequest[]
   announcements Announcement[]
+  auditLogs     AuditLog[]
 }
 
 model Branch {
@@ -149,6 +154,21 @@ model Announcement {
   createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   title       String
   body        String
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actorId     String
+  actorName   String
+  actorRole   Role
+  action      String
+  targetLabel String
+  details     String?
   createdAt   DateTime @default(now())
 
   @@index([tenantId, createdAt])

@@ -10,7 +10,9 @@ const createEmployeeSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
   email: z.string().trim().email().toLowerCase(),
   password: z.string().min(8).max(100),
-  role: z.enum(['ADMIN', 'MANAGER', 'EMPLOYEE']).default('EMPLOYEE'),
+  role: z
+    .enum(['ADMIN', 'HR', 'MANAGER', 'SUPERVISOR', 'STAFF', 'INTERN', 'EMPLOYEE'])
+    .default('EMPLOYEE'),
   isRemoteWorker: z.boolean().default(false),
   baseSalary: z.number().int().min(0).max(500_000_000).optional(),
   attendanceAllowance: z.number().int().min(0).max(100_000_000).optional(),
@@ -24,7 +26,7 @@ export async function OPTIONS() {
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const employees = await prisma.user.findMany({
       where: { tenantId: auth.tenantId },
       orderBy: { fullName: 'asc' },
@@ -63,7 +65,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const input = await parseJsonBody(req, createEmployeeSchema);
 
     const existing = await prisma.user.findFirst({

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { handleApiError, ok, parseJsonBody } from '@/lib/api-response';
+import { recordAuditLog } from '@/lib/audit';
 import { ApiError } from '@/lib/errors';
 import { prisma } from '@/lib/prisma';
 import { updateBranchSchema } from '@/lib/validations/branch';
@@ -14,13 +15,13 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN', 'MANAGER'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR', 'MANAGER'] });
     const { id } = await context.params;
     const input = await parseJsonBody(req, updateBranchSchema);
 
     const existing = await prisma.branch.findUnique({
       where: { id },
-      select: { id: true, tenantId: true },
+      select: { id: true, tenantId: true, name: true },
     });
 
     if (!existing) {
@@ -43,6 +44,15 @@ export async function PATCH(
       },
     });
 
+    await recordAuditLog({
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      actorRole: auth.role,
+      action: 'UPDATE_GEOFENCE',
+      targetLabel: branch.name,
+      details: `Lat ${branch.latitude.toFixed(5)}, Lng ${branch.longitude.toFixed(5)}, Radius ${branch.radiusMeters}m`,
+    });
+
     return ok({ branch });
   } catch (error) {
     return handleApiError(error);
@@ -59,7 +69,7 @@ export async function DELETE(
 
     const existing = await prisma.branch.findUnique({
       where: { id },
-      select: { id: true, tenantId: true },
+      select: { id: true, tenantId: true, name: true },
     });
 
     if (!existing) {
@@ -80,6 +90,13 @@ export async function DELETE(
     }
 
     await prisma.branch.delete({ where: { id: existing.id } });
+    await recordAuditLog({
+      tenantId: auth.tenantId,
+      actorId: auth.userId,
+      actorRole: auth.role,
+      action: 'DELETE_BRANCH',
+      targetLabel: existing.name,
+    });
     return ok({ deleted: true });
   } catch (error) {
     return handleApiError(error);

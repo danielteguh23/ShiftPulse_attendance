@@ -39,7 +39,9 @@ export async function OPTIONS() {
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN', 'MANAGER'] });
+    const auth = await requireAuth(req, {
+      roles: ['ADMIN', 'HR', 'MANAGER', 'SUPERVISOR'],
+    });
     const url = new URL(req.url);
     const { month, start, end } = resolveMonthRange(url.searchParams.get('month'));
 

@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-export const roleSchema = z.enum(['ADMIN', 'MANAGER', 'EMPLOYEE']);
+export const roleSchema = z.enum([
+  'ADMIN',
+  'HR',
+  'MANAGER',
+  'SUPERVISOR',
+  'STAFF',
+  'INTERN',
+  'EMPLOYEE',
+]);
 
 export const loginSchema = z
   .object({

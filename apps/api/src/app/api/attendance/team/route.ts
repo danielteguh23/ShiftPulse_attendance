@@ -10,7 +10,9 @@ export async function OPTIONS() {
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN', 'MANAGER'] });
+    const auth = await requireAuth(req, {
+      roles: ['ADMIN', 'HR', 'MANAGER', 'SUPERVISOR'],
+    });
     const today = toAttendanceDate(new Date(), 420);
 
     const [users, attendances, approvedLeaves] = await Promise.all([

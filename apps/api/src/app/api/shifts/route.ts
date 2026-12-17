@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireAuth(req, { roles: ['ADMIN'] });
+    const auth = await requireAuth(req, { roles: ['ADMIN', 'HR'] });
     const input = await parseJsonBody(req, createShiftSchema);
 
     const shift = await prisma.shift.create({
