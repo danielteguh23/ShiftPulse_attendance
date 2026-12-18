@@ -24,9 +24,9 @@ async function loadSavedPreference(): Promise<ThemePreference> {
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       return saved;
     }
-    return 'dark';
+    return 'system';
   } catch {
-    return 'dark';
+    return 'system';
   }
 }
 
@@ -47,15 +47,18 @@ interface ThemeState {
   mode: ThemeMode;
   palette: ThemePalette;
   hydrateTheme: () => Promise<void>;
+  syncSystemTheme: () => void;
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
   setThemePreference: (preference: ThemePreference) => void;
 }
 
+const initialSystemMode = resolveSystemTheme();
+
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  preference: 'dark',
-  mode: 'dark',
-  palette: getPalette('dark'),
+  preference: 'system',
+  mode: initialSystemMode,
+  palette: getPalette(initialSystemMode),
 
   hydrateTheme: async () => {
     const saved = await loadSavedPreference();
@@ -65,6 +68,19 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       mode: resolved,
       palette: getPalette(resolved),
     });
+  },
+
+  syncSystemTheme: () => {
+    if (get().preference !== 'system') {
+      return;
+    }
+    const resolved = resolveSystemTheme();
+    if (resolved !== get().mode) {
+      set({
+        mode: resolved,
+        palette: getPalette(resolved),
+      });
+    }
   },
 
   toggleTheme: () => {

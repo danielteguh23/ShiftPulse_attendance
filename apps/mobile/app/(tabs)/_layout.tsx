@@ -1,11 +1,12 @@
 import React from 'react';
 import {
   Image,
-  SafeAreaView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tabs } from 'expo-router';
 import {
   PulseHistoryIcon,
@@ -15,7 +16,7 @@ import {
   PulseTeamIcon,
 } from '@/components/BrandIcons';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { useOfflineSync } from '@/hooks/useOfflineSync';
+import { useOfflineSyncStatus } from '@/hooks/useOfflineSync';
 import { useAuthStore } from '@/stores/authStore';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useThemeStore } from '@/stores/themeStore';
@@ -26,9 +27,12 @@ export default function TabsLayout() {
   const user = useAuthStore((state) => state.user);
   const language = useLanguageStore((state) => state.language);
   const palette = useThemeStore((state) => state.palette);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isExpanded = width >= 768;
 
   const { isOnline, isSyncing, pendingSyncCount, triggerManualSync } =
-    useOfflineSync();
+    useOfflineSyncStatus();
 
   const isManagerOrAdmin =
     user?.role === 'ADMIN' ||
@@ -37,7 +41,10 @@ export default function TabsLayout() {
     user?.role === 'SUPERVISOR';
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.root, { backgroundColor: palette.bg }]}
+    >
       <View
         style={[
           styles.header,
@@ -87,16 +94,27 @@ export default function TabsLayout() {
         <Tabs
           screenOptions={{
             headerShown: false,
+            tabBarPosition: isExpanded ? 'left' : 'bottom',
             tabBarActiveTintColor: palette.accentSubtleText,
             tabBarInactiveTintColor: palette.textSecondary,
-            tabBarStyle: {
-              backgroundColor: palette.surface,
-              borderTopColor: palette.border,
-              borderTopWidth: 1,
-              height: 64,
-              paddingTop: 6,
-              paddingBottom: 8,
-            },
+            tabBarStyle: isExpanded
+              ? {
+                  backgroundColor: palette.surface,
+                  borderRightColor: palette.border,
+                  borderRightWidth: 1,
+                  borderTopWidth: 0,
+                  width: 96,
+                  paddingTop: 12,
+                  paddingBottom: Math.max(12, insets.bottom),
+                }
+              : {
+                  backgroundColor: palette.surface,
+                  borderTopColor: palette.border,
+                  borderTopWidth: 1,
+                  minHeight: 58 + Math.max(8, insets.bottom),
+                  paddingTop: 6,
+                  paddingBottom: Math.max(8, insets.bottom),
+                },
             tabBarLabelStyle: {
               fontSize: 12,
               fontWeight: '700',

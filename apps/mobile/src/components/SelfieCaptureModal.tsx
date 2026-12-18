@@ -5,12 +5,12 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppButton, StateNotice } from '@/components/AppPrimitives';
 import { useLanguageStore } from '@/stores/languageStore';
@@ -264,7 +264,7 @@ export function SelfieCaptureModal({
         );
         const stripHeight = Math.max(64, Math.round(canvas.height * 0.13));
         const padX = Math.max(14, Math.round(canvas.width * 0.025));
-        ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
+        ctx.fillStyle = 'rgba(18, 17, 16, 0.90)';
         ctx.fillRect(0, canvas.height - stripHeight, canvas.width, stripHeight);
 
         const titleSize = Math.max(14, Math.round(stripHeight * 0.27));
@@ -465,7 +465,7 @@ export function SelfieCaptureModal({
               </View>
 
               {captureError ? (
-                <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
+                <Text style={[styles.errorText, { color: palette.dangerText }]}>
                   {captureError}
                 </Text>
               ) : null}
@@ -596,7 +596,7 @@ export function SelfieCaptureModal({
               </View>
 
               {captureError ? (
-                <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
+                <Text style={[styles.errorText, { color: palette.dangerText }]}>
                   {captureError}
                 </Text>
               ) : null}
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(11, 18, 32, 0.72)',
+    backgroundColor: 'rgba(18, 17, 16, 0.76)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
@@ -732,14 +732,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   telemetryPill: {
-    backgroundColor: 'rgba(11, 18, 32, 0.85)',
+    backgroundColor: 'rgba(18, 17, 16, 0.86)',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
   flipBtn: {
-    backgroundColor: 'rgba(11, 18, 32, 0.85)',
-    minHeight: 36,
+    backgroundColor: 'rgba(18, 17, 16, 0.86)',
+    minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: 8,
     justifyContent: 'center',
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   guideHintPill: {
-    backgroundColor: 'rgba(11, 18, 32, 0.82)',
+    backgroundColor: 'rgba(18, 17, 16, 0.84)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
@@ -778,13 +778,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  // Solid high-contrast dark scrim (#0B1220 @ 92% opacity) guarantees >= 12:1 contrast over bright camera backgrounds (R-25).
+  // Solid high-contrast Warm Stone scrim (#121110 @ 92% opacity) guarantees >= 12:1 contrast over bright camera backgrounds.
   watermarkScrim: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(11, 18, 32, 0.92)',
+    backgroundColor: 'rgba(18, 17, 16, 0.92)',
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 2,

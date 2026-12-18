@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { SafeAreaView, StyleSheet, View } from 'react-native';
+import { Appearance, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StateNotice } from '@/components/AppPrimitives';
@@ -16,6 +17,7 @@ export default function RootLayout() {
   const mode = useThemeStore((state) => state.mode);
   const palette = useThemeStore((state) => state.palette);
   const hydrateTheme = useThemeStore((state) => state.hydrateTheme);
+  const syncSystemTheme = useThemeStore((state) => state.syncSystemTheme);
   const isEn = useLanguageStore((state) => state.language) === 'en';
   const hydrateLanguage = useLanguageStore((state) => state.hydrateLanguage);
 
@@ -34,6 +36,13 @@ export default function RootLayout() {
   }, [hydrateTheme, hydrateLanguage, hydrateSession]);
 
   useEffect(() => {
+    const subscription = Appearance.addChangeListener(() => {
+      syncSystemTheme();
+    });
+    return () => subscription.remove();
+  }, [syncSystemTheme]);
+
+  useEffect(() => {
     if (!isHydrated) {
       return;
     }
@@ -49,37 +58,41 @@ export default function RootLayout() {
 
   if (!isHydrated) {
     return (
-      <SafeAreaView style={[styles.loadingRoot, { backgroundColor: palette.bg }]}>
-        <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-        <View style={styles.loadingWrap}>
-          <StateNotice
-            kind="loading"
-            title={isEn ? 'Loading ShiftPulse Session' : 'Memuat Sesi ShiftPulse'}
-            description={
-              isEn
-                ? 'Checking saved credentials and local branch configuration...'
-                : 'Memeriksa kredensial tersimpan dan konfigurasi cabang lokal...'
-            }
-          />
-        </View>
-      </SafeAreaView>
+      <SafeAreaProvider>
+        <SafeAreaView style={[styles.loadingRoot, { backgroundColor: palette.bg }]}>
+          <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+          <View style={styles.loadingWrap}>
+            <StateNotice
+              kind="loading"
+              title={isEn ? 'Loading ShiftPulse Session' : 'Memuat Sesi ShiftPulse'}
+              description={
+                isEn
+                  ? 'Checking saved credentials and local branch configuration...'
+                  : 'Memeriksa kredensial tersimpan dan konfigurasi cabang lokal...'
+              }
+            />
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
     );
   }
 
   if (isAuthenticated && isBiometricEnabled && !isBiometricUnlocked) {
     return (
-      <>
+      <SafeAreaProvider>
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
         <BiometricLockView />
-      </>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <View style={[styles.appRoot, { backgroundColor: palette.bg }]}>
-      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      <Slot />
-    </View>
+    <SafeAreaProvider>
+      <View style={[styles.appRoot, { backgroundColor: palette.bg }]}>
+        <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+        <Slot />
+      </View>
+    </SafeAreaProvider>
   );
 }
 

@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppButton,
   AppTextInput,
@@ -37,6 +47,7 @@ export function ApprovalsSection({
 }: ApprovalsSectionProps) {
   const palette = useThemeStore((state) => state.palette);
   const isEn = useLanguageStore((state) => state.language) === 'en';
+  const insets = useSafeAreaInsets();
 
   const [rejectTarget, setRejectTarget] = useState<LeaveRequestRecord | null>(
     null,
@@ -254,13 +265,34 @@ export function ApprovalsSection({
           if (!reviewingId) setRejectTarget(null);
         }}
       >
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalSheet,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close reject dialog' : 'Tutup dialog penolakan'}
+            onPress={() => {
+              if (!reviewingId) setRejectTarget(null);
+            }}
+            style={StyleSheet.absoluteFill}
+          />
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+            keyboardShouldPersistTaps="handled"
+            pointerEvents="box-none"
           >
+            <View
+              style={[
+                styles.modalSheet,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  paddingBottom: Math.max(20, insets.bottom + 12),
+                },
+              ]}
+            >
+              <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
             <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
               {isEn ? 'Reject Request' : 'Tolak Pengajuan'}
             </Text>
@@ -302,8 +334,9 @@ export function ApprovalsSection({
                 style={styles.flexBtn}
               />
             </View>
-          </View>
-        </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -371,5 +404,11 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     borderTopWidth: 1,
     gap: 12,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    alignSelf: 'center',
   },
 });

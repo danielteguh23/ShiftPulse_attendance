@@ -1,5 +1,6 @@
 ﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -11,9 +12,9 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  PulseAlertIcon,
   PulseBellIcon,
   PulseCalendarIcon,
   PulseChevronIcon,
@@ -59,6 +60,15 @@ import { formatTimeHHmm, toLocalDateKey, toYearMonthKey } from '@/utils/date';
 const WEEKDAY_LABELS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const WEEKDAY_LABELS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function shiftMonthKey(ym: string, delta: number): string {
   const [y, m] = ym.split('-');
   const dt = new Date(Number(y), Number(m) - 1 + delta, 1);
@@ -69,6 +79,7 @@ export default function AttendanceHomeScreen() {
   const router = useRouter();
   const { quickCapture } = useLocalSearchParams<{ quickCapture?: string }>();
   const palette = useThemeStore((state) => state.palette);
+  const insets = useSafeAreaInsets();
   const language = useLanguageStore((state) => state.language);
   const isEn = language === 'en';
   const user = useAuthStore((state) => state.user);
@@ -409,7 +420,8 @@ export default function AttendanceHomeScreen() {
   };
 
   const handlePrintPayslip = async () => {
-    const activeSlip = slipSummary ?? monthlySummary;
+    const activePayslip = (slipSummary ?? monthlySummary)?.payslip;
+    if (!activePayslip) return;
     const [sy, sm] = slipMonth.split('-');
     const periodLabel = new Date(Number(sy), Number(sm) - 1, 1).toLocaleDateString(
       isEn ? 'en-US' : 'id-ID',
@@ -418,11 +430,21 @@ export default function AttendanceHomeScreen() {
         year: 'numeric',
       },
     );
-    const baseSalary = activeSlip?.payslip?.baseSalary ?? 6_500_000;
-    const allowance = activeSlip?.payslip?.attendanceAllowance ?? 500_000;
-    const overtimePay = activeSlip?.payslip?.overtimePay ?? 0;
-    const lateDeduction = activeSlip?.payslip?.lateDeduction ?? 0;
-    const netSalary = activeSlip?.payslip?.netSalary ?? 7_000_000;
+    const {
+      baseSalary,
+      attendanceAllowance: allowance,
+      overtimePay,
+      lateDeduction,
+      netSalary,
+    } = activePayslip;
+    const safeFullName = escapeHtml(user.fullName);
+    const safeTenantName = escapeHtml(user.tenant.name);
+    const safeRole = escapeHtml(user.role);
+    const safeEmail = escapeHtml(user.email);
+    const safeBranch = escapeHtml(
+      user.branch?.name ?? (isEn ? 'Field / Remote' : 'Lapangan / Remote'),
+    );
+    const safePeriod = escapeHtml(periodLabel);
 
     if (Platform.OS === 'web') {
       const win = (globalThis as unknown as { open?: (u?: string, t?: string) => Window | null }).open?.('', '_blank');
@@ -431,7 +453,7 @@ export default function AttendanceHomeScreen() {
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Slip Gaji - ${user.fullName} (${periodLabel})</title>
+<title>Slip Gaji - ${safeFullName} (${safePeriod})</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; color: #1C1917; max-width: 600px; margin: 32px auto; padding: 24px; }
   .header { border-bottom: 2px solid #1C1917; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: baseline; }
@@ -448,12 +470,12 @@ export default function AttendanceHomeScreen() {
 </head>
 <body>
   <div class="header">
-    <div><div class="title">ShiftPulse</div><div class="sub">${user.tenant.name}</div></div>
-    <div class="sub">${isEn ? 'Payslip' : 'Slip Gaji'}: ${periodLabel}</div>
+    <div><div class="title">ShiftPulse</div><div class="sub">${safeTenantName}</div></div>
+    <div class="sub">${isEn ? 'Payslip' : 'Slip Gaji'}: ${safePeriod}</div>
   </div>
   <div class="meta">
-    <strong>${user.fullName}</strong> (${user.role})<br/>
-    ${user.email} | ${user.branch?.name ?? (isEn ? 'Field / Remote' : 'Lapangan / Remote')}
+    <strong>${safeFullName}</strong> (${safeRole})<br/>
+    ${safeEmail} | ${safeBranch}
   </div>
   <table>
     <tr><td>${isEn ? 'Base Salary' : 'Gaji Pokok'}</td><td class="val">Rp ${baseSalary.toLocaleString('id-ID')}</td></tr>
@@ -758,13 +780,12 @@ export default function AttendanceHomeScreen() {
             </Text>
           </Pressable>
 
-          {/* Break Tracking Row (always visible so employees can see break status before/during/after shift) */}
+          {/* Break Tracking Row (flat divider inside Today card — no nested card) */}
           <View
             style={[
               styles.breakRow,
               {
-                backgroundColor: palette.surfaceElevated,
-                borderColor: isOnBreak ? palette.warningBorder : palette.border,
+                borderTopColor: palette.border,
               },
             ]}
           >
@@ -920,24 +941,18 @@ export default function AttendanceHomeScreen() {
           </View>
         ) : null}
 
-        {/* Menu Cepat */}
+        {/* Menu Cepat (4 non-redundant utility actions; Clock-In CTA is primary above) */}
         <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
-          {isEn ? 'Quick Menu' : 'Menu Cepat'}
+          {isEn ? 'Quick Actions' : 'Menu Cepat'}
         </Text>
         <View style={styles.quickMenuRow}>
           {[
-            {
-              label: isEn ? 'Check-In' : 'Absensi',
-              bg: palette.warningBg,
-              icon: <PulseScanIcon size={22} color={palette.accentSubtleText} />,
-              onPress: handleOpenSelfieCapture,
-            },
             {
               label: isEn ? 'Leave' : 'Cuti',
               bg: palette.surfaceElevated,
               icon: (
                 <PulseLeaveIcon
-                  size={22}
+                  size={20}
                   color={palette.textPrimary}
                   accent={palette.accent}
                 />
@@ -946,12 +961,12 @@ export default function AttendanceHomeScreen() {
             },
             {
               label: isEn ? 'Payslip' : 'Slip Gaji',
-              bg: palette.successBg,
+              bg: palette.surfaceElevated,
               icon: (
                 <PulsePayslipIcon
-                  size={22}
-                  color={palette.successText}
-                  accent={palette.successText}
+                  size={20}
+                  color={palette.textPrimary}
+                  accent={palette.accent}
                 />
               ),
               onPress: () => setSlipGajiVisible(true),
@@ -961,7 +976,7 @@ export default function AttendanceHomeScreen() {
               bg: palette.surfaceElevated,
               icon: (
                 <PulseOvertimeIcon
-                  size={22}
+                  size={20}
                   color={palette.textPrimary}
                   accent={palette.accent}
                 />
@@ -977,7 +992,7 @@ export default function AttendanceHomeScreen() {
               bg: palette.surfaceElevated,
               icon: (
                 <PulseCalendarIcon
-                  size={22}
+                  size={20}
                   color={palette.textPrimary}
                   accent={palette.accent}
                 />
@@ -1186,25 +1201,18 @@ export default function AttendanceHomeScreen() {
           </View>
         ) : null}
 
-        {/* Ringkasan Bulan Ini (2x2 Grid) */}
+        {/* Ringkasan Bulan Ini (Unified Editorial Metric Ledger) */}
         <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
           {isEn ? 'Monthly Summary' : 'Ringkasan Bulan Ini'}
         </Text>
-        <View style={styles.summaryGrid}>
-          <View
-            style={[
-              styles.summaryCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <View style={[styles.summaryIcon, { backgroundColor: palette.successBg }]}>
-              <PulseCalendarIcon
-                size={18}
-                color={palette.successText}
-                accent={palette.successText}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
+        <View
+          style={[
+            styles.summaryLedger,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.summaryLedgerRow}>
+            <View style={styles.summaryLedgerCell}>
               <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
                 {isEn ? 'Attendance' : 'Kehadiran'}
               </Text>
@@ -1215,22 +1223,10 @@ export default function AttendanceHomeScreen() {
                 </Text>
               </Text>
             </View>
-          </View>
-
-          <View
-            style={[
-              styles.summaryCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <View style={[styles.summaryIcon, { backgroundColor: palette.warningBg }]}>
-              <PulseLeaveIcon
-                size={18}
-                color={palette.warningText}
-                accent={palette.accent}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
+            <View
+              style={[styles.ledgerVertDivider, { backgroundColor: palette.border }]}
+            />
+            <View style={styles.summaryLedgerCell}>
               <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
                 {isEn ? 'Leave Left' : 'Sisa Cuti'}
               </Text>
@@ -1243,22 +1239,10 @@ export default function AttendanceHomeScreen() {
             </View>
           </View>
 
-          <View
-            style={[
-              styles.summaryCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <View
-              style={[styles.summaryIcon, { backgroundColor: palette.surfaceElevated }]}
-            >
-              <PulseOvertimeIcon
-                size={18}
-                color={palette.textPrimary}
-                accent={palette.accent}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
+          <View style={[styles.ledgerHorizDivider, { backgroundColor: palette.border }]} />
+
+          <View style={styles.summaryLedgerRow}>
+            <View style={styles.summaryLedgerCell}>
               <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
                 {isEn ? 'Overtime' : 'Lembur'}
               </Text>
@@ -1269,26 +1253,25 @@ export default function AttendanceHomeScreen() {
                 </Text>
               </Text>
             </View>
-          </View>
-
-          <View
-            style={[
-              styles.summaryCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <View style={[styles.summaryIcon, { backgroundColor: palette.dangerBg }]}>
-              <PulseAlertIcon
-                size={18}
-                color={palette.dangerText}
-                accent={palette.dangerBorder}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
+            <View
+              style={[styles.ledgerVertDivider, { backgroundColor: palette.border }]}
+            />
+            <View style={styles.summaryLedgerCell}>
               <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
                 {isEn ? 'Late' : 'Terlambat'}
               </Text>
-              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
+              <Text
+                style={[
+                  styles.summaryValue,
+                  {
+                    color:
+                      (monthlySummary?.lateCount ??
+                        (todayAttendance?.status === 'LATE' ? 1 : 0)) > 0
+                        ? palette.dangerText
+                        : palette.textPrimary,
+                  },
+                ]}
+              >
                 {monthlySummary
                   ? monthlySummary.lateCount
                   : todayAttendance?.status === 'LATE'
@@ -1332,7 +1315,22 @@ export default function AttendanceHomeScreen() {
         onRequestClose={() => setReceiptData(null)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close receipt' : 'Tutup bukti presensi'}
+            onPress={() => setReceiptData(null)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: palette.surface,
+                paddingBottom: Math.max(20, insets.bottom + 12),
+              },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
             {receiptData ? (
               <>
                 <View style={styles.weekHeaderRow}>
@@ -1423,7 +1421,22 @@ export default function AttendanceHomeScreen() {
         onRequestClose={() => setNotifModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close notifications' : 'Tutup notifikasi'}
+            onPress={() => setNotifModalVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: palette.surface,
+                paddingBottom: Math.max(20, insets.bottom + 12),
+              },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
             <View style={styles.weekHeaderRow}>
               <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
                 {isEn ? 'Notifications & Updates' : 'Notifikasi & Pembaruan'}
@@ -1524,7 +1537,22 @@ export default function AttendanceHomeScreen() {
         onRequestClose={() => setSlipGajiVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close payslip' : 'Tutup slip gaji'}
+            onPress={() => setSlipGajiVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: palette.surface,
+                paddingBottom: Math.max(20, insets.bottom + 12),
+              },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
             <View style={styles.weekHeaderRow}>
               <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
                 {isEn ? 'Payslip' : 'Slip Gaji'}
@@ -1573,56 +1601,81 @@ export default function AttendanceHomeScreen() {
               {user.fullName} | {user.role}
               {isLoadingSlip ? (isEn ? ' | Loading...' : ' | Memuat...') : ''}
             </Text>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Base Salary' : 'Gaji Pokok'}
-              </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-                Rp {((slipSummary ?? monthlySummary)?.payslip?.baseSalary ?? 6_500_000).toLocaleString('id-ID')}
-              </Text>
-            </View>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Attendance Allowance' : 'Tunjangan Kehadiran'}
-              </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.successText }]}>
-                + Rp {((slipSummary ?? monthlySummary)?.payslip?.attendanceAllowance ?? 500_000).toLocaleString('id-ID')}
-              </Text>
-            </View>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Overtime Pay' : 'Uang Lembur'}
-              </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.successText }]}>
-                + Rp {((slipSummary ?? monthlySummary)?.payslip?.overtimePay ?? 0).toLocaleString('id-ID')}
-              </Text>
-            </View>
-            <View style={styles.slipRow}>
-              <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-                {isEn ? 'Late Deduction' : 'Potongan Terlambat'}
-              </Text>
-              <Text style={[styles.scheduleTitle, { color: palette.dangerText }]}>
-                - Rp {((slipSummary ?? monthlySummary)?.payslip?.lateDeduction ?? 0).toLocaleString('id-ID')}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.slipRow,
-                { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 10 },
-              ]}
-            >
-              <Text style={[styles.hariIniTitle, { color: palette.textPrimary }]}>
-                {isEn ? 'Net Take-Home Pay' : 'Total Diterima'}
-              </Text>
-              <Text style={[styles.hariIniTitle, { color: palette.accentSubtleText }]}>
-                Rp {((slipSummary ?? monthlySummary)?.payslip?.netSalary ?? 7_000_000).toLocaleString('id-ID')}
-              </Text>
-            </View>
+            {isLoadingSlip ? (
+              <StateNotice
+                kind="loading"
+                title={isEn ? 'Loading Payslip' : 'Memuat Slip Gaji'}
+                description={
+                  isEn
+                    ? `Fetching payroll summary for ${slipMonth}...`
+                    : `Mengambil ringkasan gaji untuk periode ${slipMonth}...`
+                }
+              />
+            ) : !(slipSummary ?? monthlySummary)?.payslip ? (
+              <StateNotice
+                kind="empty"
+                title={isEn ? 'Payslip Unavailable' : 'Slip Gaji Belum Tersedia'}
+                description={
+                  isEn
+                    ? `No payroll data was returned for ${slipMonth}. Check your connection or try another month.`
+                    : `Data gaji untuk periode ${slipMonth} belum tersedia. Periksa koneksi Anda atau pilih bulan lain.`
+                }
+              />
+            ) : (
+              <>
+                <View style={styles.slipRow}>
+                  <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                    {isEn ? 'Base Salary' : 'Gaji Pokok'}
+                  </Text>
+                  <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
+                    Rp {(slipSummary ?? monthlySummary)!.payslip!.baseSalary.toLocaleString('id-ID')}
+                  </Text>
+                </View>
+                <View style={styles.slipRow}>
+                  <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                    {isEn ? 'Attendance Allowance' : 'Tunjangan Kehadiran'}
+                  </Text>
+                  <Text style={[styles.scheduleTitle, { color: palette.successText }]}>
+                    + Rp {(slipSummary ?? monthlySummary)!.payslip!.attendanceAllowance.toLocaleString('id-ID')}
+                  </Text>
+                </View>
+                <View style={styles.slipRow}>
+                  <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                    {isEn ? 'Overtime Pay' : 'Uang Lembur'}
+                  </Text>
+                  <Text style={[styles.scheduleTitle, { color: palette.successText }]}>
+                    + Rp {(slipSummary ?? monthlySummary)!.payslip!.overtimePay.toLocaleString('id-ID')}
+                  </Text>
+                </View>
+                <View style={styles.slipRow}>
+                  <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                    {isEn ? 'Late Deduction' : 'Potongan Terlambat'}
+                  </Text>
+                  <Text style={[styles.scheduleTitle, { color: palette.dangerText }]}>
+                    - Rp {(slipSummary ?? monthlySummary)!.payslip!.lateDeduction.toLocaleString('id-ID')}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.slipRow,
+                    { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 10 },
+                  ]}
+                >
+                  <Text style={[styles.hariIniTitle, { color: palette.textPrimary }]}>
+                    {isEn ? 'Net Take-Home Pay' : 'Total Diterima'}
+                  </Text>
+                  <Text style={[styles.hariIniTitle, { color: palette.accentSubtleText }]}>
+                    Rp {(slipSummary ?? monthlySummary)!.payslip!.netSalary.toLocaleString('id-ID')}
+                  </Text>
+                </View>
+              </>
+            )}
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <AppButton
                   label={isEn ? 'Print / Save PDF' : 'Cetak / Simpan PDF'}
                   variant="secondary"
+                  disabled={isLoadingSlip || !(slipSummary ?? monthlySummary)?.payslip}
                   onPress={() => {
                     void handlePrintPayslip();
                   }}
@@ -1647,9 +1700,31 @@ export default function AttendanceHomeScreen() {
         animationType="slide"
         onRequestClose={() => setJadwalModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}>
-            <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close shift schedule' : 'Tutup jadwal shift'}
+            onPress={() => setJadwalModalVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+            keyboardShouldPersistTaps="handled"
+            pointerEvents="box-none"
+          >
+            <View
+              style={[
+                styles.modalSheet,
+                {
+                  backgroundColor: palette.surface,
+                  paddingBottom: Math.max(20, insets.bottom + 12),
+                },
+              ]}
+            >
+              <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
               <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
                 {isEn ? 'Weekly Shift Roster & Swap' : 'Roster Shift Mingguan & Tukar Shift'}
               </Text>
@@ -1820,7 +1895,7 @@ export default function AttendanceHomeScreen() {
               />
             </View>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );
@@ -1969,9 +2044,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   breakRow: {
-    padding: 12,
-    borderRadius: RADII.input,
-    borderWidth: 1,
+    paddingTop: 12,
+    borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -2098,19 +2172,26 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 2,
   },
-  summaryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  summaryCard: {
-    width: '48%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 16,
+  summaryLedger: {
+    borderRadius: RADII.card,
     borderWidth: 1,
-    gap: 12,
+    overflow: 'hidden',
+  },
+  summaryLedgerRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  summaryLedgerCell: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 4,
+  },
+  ledgerVertDivider: {
+    width: 1,
+  },
+  ledgerHorizDivider: {
+    height: 1,
   },
   summaryIcon: {
     width: 38,
@@ -2150,6 +2231,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     gap: 12,
   },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    alignSelf: 'center',
+  },
   slipRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2167,15 +2254,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   miniStepBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   swapChip: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,

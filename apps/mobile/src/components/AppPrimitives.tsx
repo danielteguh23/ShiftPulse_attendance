@@ -12,6 +12,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useThemeStore } from '@/stores/themeStore';
 import { RADII } from '@/theme/palette';
 
@@ -41,11 +42,16 @@ export function AppButton({
   testID,
 }: AppButtonProps) {
   const palette = useThemeStore((state) => state.palette);
+  const reduceMotion = useReduceMotion();
   const [isFocused, setIsFocused] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
   const isDisabled = disabled || loading;
 
   const animateScale = (toValue: number) => {
+    if (reduceMotion) {
+      scale.setValue(1);
+      return;
+    }
     Animated.spring(scale, {
       toValue,
       damping: 16,
@@ -71,7 +77,11 @@ export function AppButton({
     }
     if (variant === 'danger') {
       return {
-        bg: pressed ? palette.dangerBorder : palette.dangerBg,
+        bg: pressed
+          ? palette.mode === 'dark'
+            ? '#B91C1C'
+            : '#991B1B'
+          : palette.dangerBg,
         border: palette.dangerBorder,
         text: pressed ? '#FFFFFF' : palette.dangerText,
       };
@@ -211,7 +221,7 @@ export function AppTextInput({
       {errorMessage ? (
         <Text
           accessibilityLiveRegion="polite"
-          style={[styles.errorText, { color: palette.dangerBorder }]}
+          style={[styles.errorText, { color: palette.dangerText }]}
         >
           {errorMessage}
         </Text>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -10,13 +11,16 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppButton,
   AppTextInput,
   InitialAvatar,
   StatusBadge,
 } from '@/components/AppPrimitives';
-import { useOfflineSync } from '@/hooks/useOfflineSync';
+import { useOfflineSyncStatus } from '@/hooks/useOfflineSync';
 import { changePassword } from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
 import { useLanguageStore } from '@/stores/languageStore';
@@ -28,17 +32,21 @@ import {
 import { RADII } from '@/theme/palette';
 import { syncShiftReminderNotification } from '@/utils/shiftReminder';
 
+const REMINDER_KEY = 'shiftpulse.shift_reminder_enabled';
+
 export default function SettingsScreen() {
   const palette = useThemeStore((state) => state.palette);
   const preference = useThemeStore((state) => state.preference);
   const setThemePreference = useThemeStore((state) => state.setThemePreference);
+  const insets = useSafeAreaInsets();
+  const appVersion = Constants.expoConfig?.version ?? '0.1.0';
 
   const user = useAuthStore((state) => state.user);
   const isBiometricEnabled = useAuthStore((state) => state.isBiometricEnabled);
   const setBiometricEnabled = useAuthStore((state) => state.setBiometricEnabled);
   const logout = useAuthStore((state) => state.logout);
   const offlineQueueCount = useShiftStore((state) => state.offlineQueueItems.length);
-  const { isOnline, isSyncing, triggerManualSync } = useOfflineSync();
+  const { isOnline, isSyncing, triggerManualSync } = useOfflineSyncStatus();
 
   const language = useLanguageStore((state) => state.language);
   const isEn = language === 'en';
@@ -51,6 +59,27 @@ export default function SettingsScreen() {
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
   const [isSavingPw, setIsSavingPw] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadReminder = async () => {
+      try {
+        const saved =
+          Platform.OS === 'web'
+            ? globalThis.localStorage?.getItem(REMINDER_KEY)
+            : await SecureStore.getItemAsync(REMINDER_KEY);
+        if (mounted && saved === 'true') {
+          setShiftReminder(true);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    void loadReminder();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!changePwVisible || Platform.OS !== 'web') return;
@@ -78,6 +107,15 @@ export default function SettingsScreen() {
 
   const handleToggleShiftReminder = async (next: boolean) => {
     setShiftReminder(next);
+    try {
+      if (Platform.OS === 'web') {
+        globalThis.localStorage?.setItem(REMINDER_KEY, String(next));
+      } else {
+        await SecureStore.setItemAsync(REMINDER_KEY, String(next));
+      }
+    } catch {
+      // Ignore persistence failures
+    }
     const res = await syncShiftReminderNotification({
       enabled: next,
       shiftName: user?.shift?.name,
@@ -345,8 +383,8 @@ export default function SettingsScreen() {
         </View>
         <Text style={[styles.cardSub, { color: palette.textSecondary }]}>
           {isEn
-            ? `Version 1.0.0 | Offline Queue: ${offlineQueueCount} item(s) pending sync`
-            : `Versi 1.0.0 | Antrean Offline: ${offlineQueueCount} item menunggu sinkronisasi`}
+            ? `Version ${appVersion} | Offline Queue: ${offlineQueueCount} item(s) pending sync`
+            : `Versi ${appVersion} | Antrean Offline: ${offlineQueueCount} item menunggu sinkronisasi`}
         </Text>
         {offlineQueueCount > 0 ? (
           <AppButton
@@ -376,8 +414,33 @@ export default function SettingsScreen() {
         animationType="slide"
         onRequestClose={() => setChangePwVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: palette.surface }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close password dialog' : 'Tutup dialog ganti password'}
+            onPress={() => {
+              if (!isSavingPw) setChangePwVisible(false);
+            }}
+            style={StyleSheet.absoluteFill}
+          />
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+            keyboardShouldPersistTaps="handled"
+            pointerEvents="box-none"
+          >
+            <View
+              style={[
+                styles.modalSheet,
+                {
+                  backgroundColor: palette.surface,
+                  paddingBottom: Math.max(20, insets.bottom + 12),
+                },
+              ]}
+            >
+              <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
             <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
               {isEn ? 'Change Password' : 'Ganti Password'}
             </Text>
@@ -454,8 +517,9 @@ export default function SettingsScreen() {
                 />
               </View>
             </View>
-          </View>
-        </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );
@@ -538,5 +602,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     gap: 12,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    alignSelf: 'center',
   },
 });

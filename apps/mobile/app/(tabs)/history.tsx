@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  FlatList,
   Image,
   Modal,
   Platform,
@@ -11,6 +12,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   AppButton,
@@ -54,6 +56,7 @@ export default function AttendanceHistoryScreen() {
   const router = useRouter();
   const palette = useThemeStore((state) => state.palette);
   const isEn = useLanguageStore((state) => state.language) === 'en';
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
 
   const monthlyLogs = useShiftStore((state) => state.monthlyLogs);
@@ -166,19 +169,13 @@ export default function AttendanceHistoryScreen() {
       ? ({ cursor: 'pointer' } as unknown as ViewStyle)
       : undefined;
 
-  return (
-    <ScrollView
-      style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.scrollContent}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={palette.accent}
-          colors={[palette.accent]}
-        />
-      }
-    >
+  const listData =
+    activeFilter === 'PENDING' || isLoadingLogs || Boolean(error)
+      ? []
+      : filteredLogs;
+
+  const listHeader = (
+    <View style={styles.headerStack}>
       {/* Month Navigator */}
       <View
         style={[
@@ -422,7 +419,7 @@ export default function AttendanceHistoryScreen() {
                 | {isEn ? 'Distance' : 'Jarak'}: {Math.round(item.distanceMeters)}m
               </Text>
               {item.lastError ? (
-                <Text style={[styles.errorNote, { color: palette.dangerBorder }]}>
+                <Text style={[styles.errorNote, { color: palette.dangerText }]}>
                   {isEn ? 'Note' : 'Catatan'}: {item.lastError}
                 </Text>
               ) : null}
@@ -443,163 +440,183 @@ export default function AttendanceHistoryScreen() {
         />
       ) : null}
 
-      {/* Synced Records */}
       {activeFilter !== 'PENDING' ? (
-        <View style={styles.sectionBlock}>
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            {isEn ? 'Synced Records' : 'Catatan Tersinkronisasi'}
-          </Text>
-
-          {isLoadingLogs ? (
-            <SkeletonCardList
-              count={3}
-              accessibilityLabel={
-                isEn ? 'Loading attendance history' : 'Memuat riwayat kehadiran'
-              }
-            />
-          ) : error ? (
-            <StateNotice
-              kind="error"
-              title={isEn ? 'Failed to Load History' : 'Gagal Memuat Riwayat'}
-              description={error}
-              actionLabel={isEn ? 'Reload History' : 'Muat Ulang Riwayat'}
-              onAction={() => {
-                if (user) {
-                  void refreshAttendanceData(user.tenantId, user.id, selectedMonth);
-                }
-              }}
-            />
-          ) : filteredLogs.length === 0 ? (
-            <StateNotice
-              kind="empty"
-              title={
-                activeFilter === 'ALL'
-                  ? isEn
-                    ? 'No Attendance Records Yet'
-                    : 'Belum Ada Catatan Presensi'
-                  : isEn
-                    ? 'No Matching Records'
-                    : 'Tidak Ada Catatan Sesuai Filter'
-              }
-              description={
-                activeFilter === 'ALL'
-                  ? isEn
-                    ? `No attendance records found for ${formatMonthHeading(selectedMonth, isEn)}. Open the Home tab to clock in.`
-                    : `Tidak ada data kehadiran pada ${formatMonthHeading(selectedMonth, isEn)}. Buka tab Presensi untuk mencatat jam kerja Anda.`
-                  : isEn
-                    ? 'Try switching to All to see other attendance entries this month.'
-                    : 'Coba pilih filter Semua untuk melihat seluruh catatan kehadiran bulan ini.'
-              }
-            />
-          ) : (
-            filteredLogs.map((record) => (
-              <Pressable
-                key={record.id}
-                accessibilityRole="button"
-                onPress={() => setSelectedRecord(record)}
-                style={[
-                  styles.logCard,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                  },
-                  webCursor,
-                ]}
-              >
-                <View style={styles.cardHeader}>
-                  <View>
-                    <Text style={[styles.logDate, { color: palette.textPrimary }]}>
-                      {new Date(record.date).toLocaleDateString(
-                        isEn ? 'en-US' : 'id-ID',
-                        {
-                          weekday: 'short',
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        },
-                      )}
-                    </Text>
-                    <Text style={[styles.branchText, { color: palette.textSecondary }]}>
-                      {record.branch?.name ??
-                        (isEn ? 'Registered Branch' : 'Cabang Terdaftar')}
-                    </Text>
-                  </View>
-
-                  <View style={styles.badgeGroup}>
-                    <StatusBadge
-                      label={
-                        record.status === 'LATE'
-                          ? isEn
-                            ? `Late ${record.lateMinutes}m`
-                            : `Terlambat ${record.lateMinutes}m`
-                          : record.status === 'REMOTE'
-                            ? 'Remote'
-                            : isEn
-                              ? 'On Time'
-                              : 'Tepat Waktu'
-                      }
-                      tone={record.status === 'LATE' ? 'warning' : 'success'}
-                    />
-                    <StatusBadge
-                      label={record.isSyncedFromOffline ? 'Synced (Offline)' : 'Synced'}
-                      tone="neutral"
-                    />
-                  </View>
-                </View>
-
-                <View
-                  style={[
-                    styles.metricsGrid,
-                    {
-                      backgroundColor: palette.surfaceElevated,
-                      borderColor: palette.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.metricCell}>
-                    <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
-                      {isEn ? 'Clock In' : 'Jam Masuk'}
-                    </Text>
-                    <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
-                      {formatTimeHHmm(record.clockInTime)}
-                    </Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
-                      {isEn ? 'Clock Out' : 'Jam Pulang'}
-                    </Text>
-                    <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
-                      {formatTimeHHmm(record.clockOutTime)}
-                    </Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
-                      {isEn ? 'Total Hours' : 'Total Kerja'}
-                    </Text>
-                    <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
-                      {formatWorkDuration(record.clockInTime, record.clockOutTime, isEn)}
-                    </Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
-                      {isEn ? 'Branch Distance' : 'Jarak Kantor'}
-                    </Text>
-                    <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
-                      {Math.round(record.clockInDistanceM)}m
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={[styles.tapHint, { color: palette.accentSubtleText }]}>
-                  {isEn
-                    ? 'Tap for selfie proof & clock correction'
-                    : 'Ketuk untuk lihat bukti foto & koreksi jam'}
-                </Text>
-              </Pressable>
-            ))
-          )}
-        </View>
+        <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+          {isEn ? 'Synced Records' : 'Catatan Tersinkronisasi'}
+        </Text>
       ) : null}
+    </View>
+  );
+
+  const listEmpty =
+    activeFilter === 'PENDING' ? undefined : isLoadingLogs ? (
+      <SkeletonCardList
+        count={3}
+        accessibilityLabel={
+          isEn ? 'Loading attendance history' : 'Memuat riwayat kehadiran'
+        }
+      />
+    ) : error ? (
+      <StateNotice
+        kind="error"
+        title={isEn ? 'Failed to Load History' : 'Gagal Memuat Riwayat'}
+        description={error}
+        actionLabel={isEn ? 'Reload History' : 'Muat Ulang Riwayat'}
+        onAction={() => {
+          if (user) {
+            void refreshAttendanceData(user.tenantId, user.id, selectedMonth);
+          }
+        }}
+      />
+    ) : (
+      <StateNotice
+        kind="empty"
+        title={
+          activeFilter === 'ALL'
+            ? isEn
+              ? 'No Attendance Records Yet'
+              : 'Belum Ada Catatan Presensi'
+            : isEn
+              ? 'No Matching Records'
+              : 'Tidak Ada Catatan Sesuai Filter'
+        }
+        description={
+          activeFilter === 'ALL'
+            ? isEn
+              ? `No attendance records found for ${formatMonthHeading(selectedMonth, isEn)}. Open the Home tab to clock in.`
+              : `Tidak ada data kehadiran pada ${formatMonthHeading(selectedMonth, isEn)}. Buka tab Presensi untuk mencatat jam kerja Anda.`
+            : isEn
+              ? 'Try switching to All to see other attendance entries this month.'
+              : 'Coba pilih filter Semua untuk melihat seluruh catatan kehadiran bulan ini.'
+        }
+      />
+    );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <FlatList
+        data={listData}
+        keyExtractor={(record) => record.id}
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.scrollContent}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={palette.accent}
+            colors={[palette.accent]}
+          />
+        }
+        renderItem={({ item: record }) => (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSelectedRecord(record)}
+            style={[
+              styles.logCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+              },
+              webCursor,
+            ]}
+          >
+            <View style={styles.cardHeader}>
+              <View>
+                <Text style={[styles.logDate, { color: palette.textPrimary }]}>
+                  {new Date(record.date).toLocaleDateString(
+                    isEn ? 'en-US' : 'id-ID',
+                    {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    },
+                  )}
+                </Text>
+                <Text style={[styles.branchText, { color: palette.textSecondary }]}>
+                  {record.branch?.name ??
+                    (isEn ? 'Registered Branch' : 'Cabang Terdaftar')}
+                </Text>
+              </View>
+
+              <View style={styles.badgeGroup}>
+                <StatusBadge
+                  label={
+                    record.status === 'LATE'
+                      ? isEn
+                        ? `Late ${record.lateMinutes}m`
+                        : `Terlambat ${record.lateMinutes}m`
+                      : record.status === 'REMOTE'
+                        ? 'Remote'
+                        : isEn
+                          ? 'On Time'
+                          : 'Tepat Waktu'
+                  }
+                  tone={record.status === 'LATE' ? 'warning' : 'success'}
+                />
+                <StatusBadge
+                  label={record.isSyncedFromOffline ? 'Synced (Offline)' : 'Synced'}
+                  tone="neutral"
+                />
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.metricsGrid,
+                {
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: palette.border,
+                },
+              ]}
+            >
+              <View style={styles.metricCell}>
+                <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
+                  {isEn ? 'Clock In' : 'Jam Masuk'}
+                </Text>
+                <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
+                  {formatTimeHHmm(record.clockInTime)}
+                </Text>
+              </View>
+              <View style={styles.metricCell}>
+                <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
+                  {isEn ? 'Clock Out' : 'Jam Pulang'}
+                </Text>
+                <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
+                  {formatTimeHHmm(record.clockOutTime)}
+                </Text>
+              </View>
+              <View style={styles.metricCell}>
+                <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
+                  {isEn ? 'Total Hours' : 'Total Kerja'}
+                </Text>
+                <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
+                  {formatWorkDuration(record.clockInTime, record.clockOutTime, isEn)}
+                </Text>
+              </View>
+              <View style={styles.metricCell}>
+                <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>
+                  {isEn ? 'Branch Distance' : 'Jarak Kantor'}
+                </Text>
+                <Text style={[styles.metricVal, { color: palette.textPrimary }]}>
+                  {Math.round(record.clockInDistanceM)}m
+                </Text>
+              </View>
+            </View>
+
+            <Text style={[styles.tapHint, { color: palette.accentSubtleText }]}>
+              {isEn
+                ? 'Tap for selfie proof & clock correction'
+                : 'Ketuk untuk lihat bukti foto & koreksi jam'}
+            </Text>
+          </Pressable>
+        )}
+      />
 
       {/* Attendance Detail Bottom Sheet */}
       <Modal
@@ -609,15 +626,27 @@ export default function AttendanceHistoryScreen() {
         onRequestClose={() => setSelectedRecord(null)}
       >
         <View style={styles.modalBackdrop}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isEn ? 'Close attendance detail' : 'Tutup detail kehadiran'}
+            onPress={() => setSelectedRecord(null)}
+            style={StyleSheet.absoluteFill}
+          />
           <ScrollView
             contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+            pointerEvents="box-none"
           >
             <View
               style={[
                 styles.modalSheet,
-                { backgroundColor: palette.surface, borderColor: palette.border },
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  paddingBottom: Math.max(20, insets.bottom + 12),
+                },
               ]}
             >
+              <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
               {selectedRecord ? (
                 <>
                   <View style={styles.cardHeader}>
@@ -712,6 +741,11 @@ export default function AttendanceHistoryScreen() {
                       </Text>
                       <Image
                         source={{ uri: selectedRecord.clockInPhotoUrl }}
+                        accessibilityLabel={
+                          isEn
+                            ? `Clock-in selfie on ${selectedRecord.date.slice(0, 10)}`
+                            : `Foto selfie masuk tanggal ${selectedRecord.date.slice(0, 10)}`
+                        }
                         style={styles.detailPhoto}
                         resizeMode="cover"
                       />
@@ -727,6 +761,11 @@ export default function AttendanceHistoryScreen() {
                       </Text>
                       <Image
                         source={{ uri: selectedRecord.clockOutPhotoUrl }}
+                        accessibilityLabel={
+                          isEn
+                            ? `Clock-out selfie on ${selectedRecord.date.slice(0, 10)}`
+                            : `Foto selfie pulang tanggal ${selectedRecord.date.slice(0, 10)}`
+                        }
                         style={styles.detailPhoto}
                         resizeMode="cover"
                       />
@@ -764,11 +803,21 @@ export default function AttendanceHistoryScreen() {
           </ScrollView>
         </View>
       </Modal>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  headerStack: {
+    gap: 16,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
   scrollContent: {
     padding: 16,
     paddingBottom: 32,
@@ -846,7 +895,7 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: '14.2857%',
-    height: 38,
+    height: 44,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -866,7 +915,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: RADII.button,
     borderWidth: 1,

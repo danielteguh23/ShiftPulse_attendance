@@ -724,7 +724,7 @@ export default function ManagerControlScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.flex, { backgroundColor: palette.bg }]}
     >
       <ScrollView
@@ -1118,7 +1118,7 @@ export default function ManagerControlScreen() {
                       <Text
                         style={[
                           styles.errorMsg,
-                          { color: palette.dangerBorder },
+                          { color: palette.dangerText },
                         ]}
                       >
                         {branchError}

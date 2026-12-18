@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppPrimitives';
 import { useBiometric } from '@/hooks/useBiometric';
 import { useAuthStore } from '@/stores/authStore';
@@ -70,7 +71,7 @@ export function BiometricLockView() {
         </Text>
 
         {unlockError ? (
-          <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
+          <Text style={[styles.errorText, { color: palette.dangerText }]}>
             {unlockError}
           </Text>
         ) : null}

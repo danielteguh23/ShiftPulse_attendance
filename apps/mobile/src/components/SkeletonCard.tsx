@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useThemeStore } from '@/stores/themeStore';
 import { RADII } from '@/theme/palette';
 
@@ -13,9 +14,15 @@ export function SkeletonCardList({
   accessibilityLabel = 'Memuat data...',
 }: SkeletonCardListProps) {
   const palette = useThemeStore((state) => state.palette);
-  const opacity = useRef(new Animated.Value(0.45)).current;
+  const reduceMotion = useReduceMotion();
+  const opacity = useRef(new Animated.Value(0.65)).current;
 
   useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(0.65);
+      return;
+    }
+    opacity.setValue(0.45);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
@@ -32,7 +39,7 @@ export function SkeletonCardList({
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, reduceMotion]);
 
   return (
     <View

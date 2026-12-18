@@ -4,13 +4,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { AppButton, AppTextInput } from '@/components/AppPrimitives';
 import { useAuthStore } from '@/stores/authStore';
@@ -117,7 +117,7 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         <ScrollView
@@ -126,9 +126,6 @@ export default function LoginScreen() {
         >
           <View style={styles.container}>
             <View style={styles.topUtilityRow}>
-              <Text style={[styles.productTag, { color: palette.textSecondary }]}>
-                ShiftPulse Workforce
-              </Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -359,13 +356,9 @@ const styles = StyleSheet.create({
   },
   topUtilityRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     gap: 12,
-  },
-  productTag: {
-    fontSize: 13,
-    fontWeight: '600',
   },
   themeToggle: {
     minHeight: 44,

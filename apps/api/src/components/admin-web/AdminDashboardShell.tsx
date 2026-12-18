@@ -51,6 +51,41 @@ function getInitials(name: string): string {
   );
 }
 
+function WebLiveClock() {
+  const [clockText, setClockText] = useState(() =>
+    new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }),
+  );
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClockText(
+        new Date().toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        }),
+      );
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <span
+      className="sp-badge sp-badge-neutral tabular"
+      style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
+      aria-live="off"
+    >
+      {clockText} WIB
+    </span>
+  );
+}
+
 function SkeletonRows({ count = 4 }: { count?: number }) {
   return (
     <div className="sp-skeleton-stack" role="progressbar" aria-label="Loading">
@@ -200,14 +235,6 @@ export function AdminDashboardShell() {
   const [auditActionFilter, setAuditActionFilter] = useState('ALL');
   const [auditSearch, setAuditSearch] = useState('');
   const [isLoadingAudit, setIsLoadingAudit] = useState(false);
-  const [liveClock, setLiveClock] = useState(() =>
-    new Date().toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }),
-  );
   const [confirmDelete, setConfirmDelete] = useState<{
     title: string;
     message: string;
@@ -222,20 +249,6 @@ export function AdminDashboardShell() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setLiveClock(
-        new Date().toLocaleTimeString('id-ID', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        }),
-      );
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -918,12 +931,7 @@ export function AdminDashboardShell() {
             </span>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span
-              className="sp-badge sp-badge-neutral tabular"
-              style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
-            >
-              {liveClock} WIB
-            </span>
+            <WebLiveClock />
             <button
               type="button"
               className="sp-btn sp-btn-secondary"
@@ -2488,6 +2496,8 @@ export function AdminDashboardShell() {
       {showManualModal ? (
         <div className="sp-modal-backdrop" onClick={() => setShowManualModal(false)}>
           <form
+            role="dialog"
+            aria-modal="true"
             className="sp-modal"
             onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
@@ -2665,7 +2675,12 @@ export function AdminDashboardShell() {
       {/* PHOTO PREVIEW MODAL */}
       {photoEntry ? (
         <div className="sp-modal-backdrop" onClick={() => setPhotoEntry(null)}>
-          <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="sp-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
               {isEn ? 'Attendance Selfie' : 'Foto Presensi'}: {photoEntry.user.fullName}
             </h2>
@@ -2707,7 +2722,12 @@ export function AdminDashboardShell() {
       {/* REJECT REASON MODAL */}
       {rejectTarget ? (
         <div className="sp-modal-backdrop" onClick={() => setRejectTarget(null)}>
-          <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="sp-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
               {isEn ? 'Reject Request' : 'Tolak Pengajuan'}
             </h2>
@@ -2759,6 +2779,8 @@ export function AdminDashboardShell() {
       {showCreateBranch ? (
         <div className="sp-modal-backdrop" onClick={() => setShowCreateBranch(false)}>
           <form
+            role="dialog"
+            aria-modal="true"
             className="sp-modal"
             onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
@@ -2861,6 +2883,8 @@ export function AdminDashboardShell() {
       {showCreateEmp ? (
         <div className="sp-modal-backdrop" onClick={() => setShowCreateEmp(false)}>
           <form
+            role="dialog"
+            aria-modal="true"
             className="sp-modal"
             onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
@@ -3031,7 +3055,12 @@ export function AdminDashboardShell() {
       {/* EDIT EMPLOYEE MODAL */}
       {editingEmp ? (
         <div className="sp-modal-backdrop" onClick={() => setEditingEmp(null)}>
-          <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="sp-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
               {editingEmp.fullName}
             </h2>
@@ -3279,7 +3308,12 @@ export function AdminDashboardShell() {
             if (!isConfirmingDelete) setConfirmDelete(null);
           }}
         >
-          <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="sp-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
               {confirmDelete.title}
             </h2>

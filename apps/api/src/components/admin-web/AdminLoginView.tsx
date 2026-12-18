@@ -99,7 +99,7 @@ export function AdminLoginView({
             <button
               type="button"
               className="sp-btn sp-btn-secondary"
-              style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+              style={{ minHeight: 44, padding: '0 12px', fontSize: 12 }}
               onClick={onToggleLang}
             >
               {isEn ? 'ID' : 'EN'}
@@ -107,7 +107,7 @@ export function AdminLoginView({
             <button
               type="button"
               className="sp-btn sp-btn-secondary"
-              style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+              style={{ minHeight: 44, padding: '0 12px', fontSize: 12 }}
               onClick={onToggleTheme}
             >
               <IconSunMoon isDark={theme === 'dark'} />

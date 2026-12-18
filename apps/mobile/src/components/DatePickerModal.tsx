@@ -8,6 +8,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppPrimitives';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useThemeStore } from '@/stores/themeStore';
@@ -45,6 +46,7 @@ export function DatePickerModal({
 }: DatePickerModalProps) {
   const palette = useThemeStore((state) => state.palette);
   const isEn = useLanguageStore((state) => state.language) === 'en';
+  const insets = useSafeAreaInsets();
 
   const [viewMonth, setViewMonth] = useState(() => parseYearMonth(selectedDate));
 
@@ -114,12 +116,23 @@ export function DatePickerModal({
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isEn ? 'Close date picker' : 'Tutup pemilih tanggal'}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
         <View
           style={[
             styles.sheet,
-            { backgroundColor: palette.surface, borderColor: palette.border },
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              paddingBottom: Math.max(20, insets.bottom + 12),
+            },
           ]}
         >
+          <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
           <Text style={[styles.title, { color: palette.textPrimary }]}>{title}</Text>
 
           <View style={styles.quickRow}>
@@ -293,6 +306,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     gap: 14,
   },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    alignSelf: 'center',
+  },
   title: {
     fontSize: 17,
     fontWeight: '800',
@@ -303,7 +322,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   quickChip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: RADII.input,
     borderWidth: 1,
@@ -346,7 +365,7 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: '14.2857%',
-    height: 42,
+    height: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',

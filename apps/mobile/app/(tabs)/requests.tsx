@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -275,14 +276,395 @@ export default function LeaveAndCorrectionScreen() {
       ? ({ cursor: 'pointer' } as unknown as ViewStyle)
       : undefined;
 
+  const listData = isLoading || Boolean(loadError) ? [] : filteredRequests;
+
+  const listHeader = (
+    <View style={styles.headerStack}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={[styles.screenTitle, { color: palette.textPrimary }]}>
+            {isEn ? 'Leave & Clock Correction' : 'Izin, Cuti, & Koreksi Absen'}
+          </Text>
+          <Text style={[styles.screenSub, { color: palette.textSecondary }]}>
+            {isEn
+              ? 'Submit sick leave, annual leave, overtime, or missed Clock-Out corrections.'
+              : 'Ajukan izin sakit, cuti tahunan, lembur, atau koreksi jam Clock-Out yang terlewat.'}
+          </Text>
+        </View>
+        <AppButton
+          label={
+            isComposerOpen
+              ? isEn
+                ? 'Close Form'
+                : 'Tutup Formulir'
+              : isEn
+                ? 'New Request'
+                : 'Ajukan Izin Baru'
+          }
+          variant={isComposerOpen ? 'secondary' : 'primary'}
+          onPress={() => {
+            setIsComposerOpen((prev) => !prev);
+            setSubmitError(null);
+          }}
+        />
+      </View>
+
+      {submitSuccess ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.bannerBox,
+            {
+              backgroundColor: palette.successBg,
+              borderColor: palette.successBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.bannerText, { color: palette.successText }]}>
+            {submitSuccess}
+          </Text>
+        </View>
+      ) : null}
+
+      {isComposerOpen ? (
+        <View
+          style={[
+            styles.composerCard,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+            },
+          ]}
+        >
+          <Text style={[styles.fieldGroupLabel, { color: palette.textPrimary }]}>
+            {isEn ? 'Request Category' : 'Kategori Pengajuan'}
+          </Text>
+          <View style={styles.typeSelectorRow}>
+            {REQUEST_TYPES.map((option) => {
+              const isSelected = selectedType === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected }}
+                  onPress={() => setSelectedType(option.value)}
+                  style={[
+                    styles.typeOption,
+                    {
+                      backgroundColor: isSelected
+                        ? palette.accent
+                        : palette.surfaceElevated,
+                      borderColor: isSelected
+                        ? palette.borderFocus
+                        : palette.border,
+                    },
+                    webCursor,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.typeOptionText,
+                      {
+                        color: isSelected
+                          ? palette.accentText
+                          : palette.textPrimary,
+                      },
+                    ]}
+                  >
+                    {isEn ? option.enLabel : option.idLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Visual Date Picker Triggers */}
+          <View style={styles.dateRow}>
+            <View style={styles.dateField}>
+              <Text style={[styles.fieldGroupLabel, { color: palette.textPrimary }]}>
+                {isEn ? 'Start Date' : 'Tanggal Mulai'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isEn
+                    ? `Select start date, current ${startDate}`
+                    : `Pilih tanggal mulai, saat ini ${startDate}`
+                }
+                onPress={() => setPickerTarget('START')}
+                style={[
+                  styles.datePickerBtn,
+                  {
+                    backgroundColor: palette.surfaceElevated,
+                    borderColor: startDateError
+                      ? palette.dangerBorder
+                      : palette.border,
+                  },
+                  webCursor,
+                ]}
+              >
+                <PulseCalendarIcon
+                  size={18}
+                  color={palette.textPrimary}
+                  accent={palette.accent}
+                />
+                <Text style={[styles.datePickerValue, { color: palette.textPrimary }]}>
+                  {startDate}
+                </Text>
+              </Pressable>
+              {startDateError ? (
+                <Text style={[styles.errorText, { color: palette.dangerText }]}>
+                  {startDateError}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.dateField}>
+              <Text style={[styles.fieldGroupLabel, { color: palette.textPrimary }]}>
+                {isEn ? 'End Date' : 'Tanggal Selesai'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isEn
+                    ? `Select end date, current ${endDate}`
+                    : `Pilih tanggal selesai, saat ini ${endDate}`
+                }
+                onPress={() => setPickerTarget('END')}
+                style={[
+                  styles.datePickerBtn,
+                  {
+                    backgroundColor: palette.surfaceElevated,
+                    borderColor: endDateError
+                      ? palette.dangerBorder
+                      : palette.border,
+                  },
+                  webCursor,
+                ]}
+              >
+                <PulseCalendarIcon
+                  size={18}
+                  color={palette.textPrimary}
+                  accent={palette.accent}
+                />
+                <Text style={[styles.datePickerValue, { color: palette.textPrimary }]}>
+                  {endDate}
+                </Text>
+              </Pressable>
+              {endDateError ? (
+                <Text style={[styles.errorText, { color: palette.dangerText }]}>
+                  {endDateError}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          {selectedType === 'CLOCK_CORRECTION' ? (
+            <View style={{ gap: 8 }}>
+              <View style={styles.dateRow}>
+                <View style={styles.dateField}>
+                  <AppTextInput
+                    label={
+                      isEn
+                        ? 'Corrected Clock-In (HH:mm)'
+                        : 'Koreksi Jam Masuk (HH:mm)'
+                    }
+                    value={correctedClockIn}
+                    onChangeText={(val) => {
+                      setCorrectedClockIn(val);
+                      if (timeCorrectionError) setTimeCorrectionError(null);
+                    }}
+                    placeholder="08:55"
+                  />
+                </View>
+                <View style={styles.dateField}>
+                  <AppTextInput
+                    label={
+                      isEn
+                        ? 'Corrected Clock-Out (HH:mm)'
+                        : 'Koreksi Jam Pulang (HH:mm)'
+                    }
+                    value={correctedClockOut}
+                    onChangeText={(val) => {
+                      setCorrectedClockOut(val);
+                      if (timeCorrectionError) setTimeCorrectionError(null);
+                    }}
+                    placeholder="17:05"
+                  />
+                </View>
+              </View>
+              {timeCorrectionError ? (
+                <Text style={[styles.errorText, { color: palette.dangerText }]}>
+                  {timeCorrectionError}
+                </Text>
+              ) : (
+                <Text style={[styles.dateRange, { color: palette.textSecondary }]}>
+                  {isEn
+                    ? 'Optional: approved correction times will automatically update your attendance record.'
+                    : 'Opsional: jam koreksi yang disetujui otomatis memperbarui catatan absensi Anda.'}
+                </Text>
+              )}
+            </View>
+          ) : null}
+
+          <AppTextInput
+            label={isEn ? 'Reason & Notes' : 'Alasan & Keterangan'}
+            value={reason}
+            onChangeText={(val) => {
+              setReason(val);
+              if (reasonError) setReasonError(null);
+            }}
+            placeholder={
+              selectedType === 'CLOCK_CORRECTION'
+                ? isEn
+                  ? 'State the actual clock-in/out time and reason...'
+                  : 'Tuliskan jam masuk/pulang sebenarnya dan alasannya...'
+                : selectedType === 'OVERTIME'
+                  ? isEn
+                    ? 'State overtime hours and task details...'
+                    : 'Tuliskan durasi jam lembur dan pekerjaan yang diselesaikan...'
+                  : isEn
+                    ? 'Describe the reason for your request...'
+                    : 'Tuliskan alasan dan keterangan pengajuan Anda...'
+            }
+            autoCapitalize="sentences"
+            multiline
+            errorMessage={reasonError}
+          />
+
+          {submitError ? (
+            <Text style={[styles.errorText, { color: palette.dangerText }]}>
+              {submitError}
+            </Text>
+          ) : null}
+
+          <AppButton
+            label={isEn ? 'Submit Request' : 'Kirim Pengajuan'}
+            variant="primary"
+            loading={isSubmitting}
+            loadingLabel={isEn ? 'Submitting...' : 'Mengirim Pengajuan...'}
+            onPress={() => {
+              void handleSubmit();
+            }}
+          />
+        </View>
+      ) : null}
+
+      {/* Status Filter Bar */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterChipsRow}
+      >
+        {(
+          [
+            { id: 'ALL' as const, label: `${isEn ? 'All' : 'Semua'} (${counts.ALL})` },
+            {
+              id: 'PENDING' as const,
+              label: `${isEn ? 'Pending' : 'Menunggu'} (${counts.PENDING})`,
+            },
+            {
+              id: 'APPROVED' as const,
+              label: `${isEn ? 'Approved' : 'Disetujui'} (${counts.APPROVED})`,
+            },
+            {
+              id: 'REJECTED' as const,
+              label: `${isEn ? 'Rejected' : 'Ditolak'} (${counts.REJECTED})`,
+            },
+          ]
+        ).map((chip) => {
+          const active = statusFilter === chip.id;
+          return (
+            <Pressable
+              key={chip.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => setStatusFilter(chip.id)}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: active ? palette.accent : palette.surface,
+                  borderColor: active ? palette.borderFocus : palette.border,
+                },
+                webCursor,
+              ]}
+            >
+              <Text
+                style={{
+                  color: active ? palette.accentText : palette.textPrimary,
+                  fontSize: 13,
+                  fontWeight: '700',
+                }}
+              >
+                {chip.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+        {isEn ? 'Request History' : 'Riwayat Pengajuan'}
+      </Text>
+    </View>
+  );
+
+  const listEmpty = isLoading ? (
+    <SkeletonCardList
+      count={3}
+      accessibilityLabel={
+        isEn ? 'Loading requests' : 'Memuat daftar pengajuan'
+      }
+    />
+  ) : loadError ? (
+    <StateNotice
+      kind="error"
+      title={isEn ? 'Failed to Load Requests' : 'Gagal Memuat Pengajuan'}
+      description={loadError}
+      actionLabel={isEn ? 'Reload' : 'Muat Ulang'}
+      onAction={() => {
+        void loadData();
+      }}
+    />
+  ) : (
+    <StateNotice
+      kind="empty"
+      title={
+        statusFilter === 'ALL'
+          ? isEn
+            ? 'No Requests Yet'
+            : 'Belum Ada Pengajuan'
+          : isEn
+            ? 'No Matching Requests'
+            : 'Tidak Ada Pengajuan Sesuai Filter'
+      }
+      description={
+        statusFilter === 'ALL'
+          ? isEn
+            ? 'You have not submitted any leave or clock correction requests. Tap New Request above if needed.'
+            : 'Anda belum pernah mengajukan izin, cuti, atau koreksi jam absensi. Tekan tombol Ajukan Izin Baru di atas bila diperlukan.'
+          : isEn
+            ? 'Switch the status filter to All to view your other requests.'
+            : 'Ubah filter status ke Semua untuk melihat pengajuan lainnya.'
+      }
+    />
+  );
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.flex, { backgroundColor: palette.bg }]}
     >
-      <ScrollView
+      <FlatList
+        data={listData}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -291,434 +673,66 @@ export default function LeaveAndCorrectionScreen() {
             colors={[palette.accent]}
           />
         }
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.headerText}>
-            <Text style={[styles.screenTitle, { color: palette.textPrimary }]}>
-              {isEn ? 'Leave & Clock Correction' : 'Izin, Cuti, & Koreksi Absen'}
-            </Text>
-            <Text style={[styles.screenSub, { color: palette.textSecondary }]}>
-              {isEn
-                ? 'Submit sick leave, annual leave, overtime, or missed Clock-Out corrections.'
-                : 'Ajukan izin sakit, cuti tahunan, lembur, atau koreksi jam Clock-Out yang terlewat.'}
-            </Text>
-          </View>
-          <AppButton
-            label={
-              isComposerOpen
-                ? isEn
-                  ? 'Close Form'
-                  : 'Tutup Formulir'
-                : isEn
-                  ? 'New Request'
-                  : 'Ajukan Izin Baru'
-            }
-            variant={isComposerOpen ? 'secondary' : 'primary'}
-            onPress={() => {
-              setIsComposerOpen((prev) => !prev);
-              setSubmitError(null);
-            }}
-          />
-        </View>
-
-        {submitSuccess ? (
-          <View
-            accessibilityLiveRegion="polite"
-            style={[
-              styles.bannerBox,
-              {
-                backgroundColor: palette.successBg,
-                borderColor: palette.successBorder,
-              },
-            ]}
-          >
-            <Text style={[styles.bannerText, { color: palette.successText }]}>
-              {submitSuccess}
-            </Text>
-          </View>
-        ) : null}
-
-        {isComposerOpen ? (
+        renderItem={({ item }) => (
           <View
             style={[
-              styles.composerCard,
+              styles.requestCard,
               {
                 backgroundColor: palette.surface,
                 borderColor: palette.border,
               },
             ]}
           >
-            <Text style={[styles.fieldGroupLabel, { color: palette.textPrimary }]}>
-              {isEn ? 'Request Category' : 'Kategori Pengajuan'}
-            </Text>
-            <View style={styles.typeSelectorRow}>
-              {REQUEST_TYPES.map((option) => {
-                const isSelected = selectedType === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: isSelected }}
-                    onPress={() => setSelectedType(option.value)}
-                    style={[
-                      styles.typeOption,
-                      {
-                        backgroundColor: isSelected
-                          ? palette.accent
-                          : palette.surfaceElevated,
-                        borderColor: isSelected
-                          ? palette.borderFocus
-                          : palette.border,
-                      },
-                      webCursor,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.typeOptionText,
-                        {
-                          color: isSelected
-                            ? palette.accentText
-                            : palette.textPrimary,
-                        },
-                      ]}
-                    >
-                      {isEn ? option.enLabel : option.idLabel}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Visual Date Picker Triggers */}
-            <View style={styles.dateRow}>
-              <View style={styles.dateField}>
-                <Text style={[styles.fieldGroupLabel, { color: palette.textPrimary }]}>
-                  {isEn ? 'Start Date' : 'Tanggal Mulai'}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isEn ? `Select start date, current ${startDate}` : `Pilih tanggal mulai, saat ini ${startDate}`
-                  }
-                  onPress={() => setPickerTarget('START')}
-                  style={[
-                    styles.datePickerBtn,
-                    {
-                      backgroundColor: palette.surfaceElevated,
-                      borderColor: startDateError
-                        ? palette.dangerBorder
-                        : palette.border,
-                    },
-                    webCursor,
-                  ]}
-                >
-                  <PulseCalendarIcon
-                    size={18}
-                    color={palette.textPrimary}
-                    accent={palette.accent}
-                  />
-                  <Text style={[styles.datePickerValue, { color: palette.textPrimary }]}>
-                    {startDate}
-                  </Text>
-                </Pressable>
-                {startDateError ? (
-                  <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
-                    {startDateError}
-                  </Text>
-                ) : null}
-              </View>
-
-              <View style={styles.dateField}>
-                <Text style={[styles.fieldGroupLabel, { color: palette.textPrimary }]}>
-                  {isEn ? 'End Date' : 'Tanggal Selesai'}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isEn ? `Select end date, current ${endDate}` : `Pilih tanggal selesai, saat ini ${endDate}`
-                  }
-                  onPress={() => setPickerTarget('END')}
-                  style={[
-                    styles.datePickerBtn,
-                    {
-                      backgroundColor: palette.surfaceElevated,
-                      borderColor: endDateError
-                        ? palette.dangerBorder
-                        : palette.border,
-                    },
-                    webCursor,
-                  ]}
-                >
-                  <PulseCalendarIcon
-                    size={18}
-                    color={palette.textPrimary}
-                    accent={palette.accent}
-                  />
-                  <Text style={[styles.datePickerValue, { color: palette.textPrimary }]}>
-                    {endDate}
-                  </Text>
-                </Pressable>
-                {endDateError ? (
-                  <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
-                    {endDateError}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-
-            {selectedType === 'CLOCK_CORRECTION' ? (
-              <View style={{ gap: 8 }}>
-                <View style={styles.dateRow}>
-                  <View style={styles.dateField}>
-                    <AppTextInput
-                      label={
-                        isEn
-                          ? 'Corrected Clock-In (HH:mm)'
-                          : 'Koreksi Jam Masuk (HH:mm)'
-                      }
-                      value={correctedClockIn}
-                      onChangeText={(val) => {
-                        setCorrectedClockIn(val);
-                        if (timeCorrectionError) setTimeCorrectionError(null);
-                      }}
-                      placeholder="08:55"
-                    />
-                  </View>
-                  <View style={styles.dateField}>
-                    <AppTextInput
-                      label={
-                        isEn
-                          ? 'Corrected Clock-Out (HH:mm)'
-                          : 'Koreksi Jam Pulang (HH:mm)'
-                      }
-                      value={correctedClockOut}
-                      onChangeText={(val) => {
-                        setCorrectedClockOut(val);
-                        if (timeCorrectionError) setTimeCorrectionError(null);
-                      }}
-                      placeholder="17:05"
-                    />
-                  </View>
-                </View>
-                {timeCorrectionError ? (
-                  <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
-                    {timeCorrectionError}
-                  </Text>
-                ) : (
-                  <Text style={[styles.dateRange, { color: palette.textSecondary }]}>
-                    {isEn
-                      ? 'Optional: approved correction times will automatically update your attendance record.'
-                      : 'Opsional: jam koreksi yang disetujui otomatis memperbarui catatan absensi Anda.'}
-                  </Text>
-                )}
-              </View>
-            ) : null}
-
-            <AppTextInput
-              label={isEn ? 'Reason & Notes' : 'Alasan & Keterangan'}
-              value={reason}
-              onChangeText={(val) => {
-                setReason(val);
-                if (reasonError) setReasonError(null);
-              }}
-              placeholder={
-                selectedType === 'CLOCK_CORRECTION'
-                  ? isEn
-                    ? 'State the actual clock-in/out time and reason...'
-                    : 'Tuliskan jam masuk/pulang sebenarnya dan alasannya...'
-                  : selectedType === 'OVERTIME'
+            <View style={styles.requestTopRow}>
+              <Text style={[styles.requestType, { color: palette.textPrimary }]}>
+                {getRequestTypeLabel(item.type, isEn)}
+              </Text>
+              <StatusBadge
+                label={
+                  item.status === 'APPROVED'
                     ? isEn
-                      ? 'State overtime hours and task details...'
-                      : 'Tuliskan durasi jam lembur dan pekerjaan yang diselesaikan...'
-                    : isEn
-                      ? 'Describe the reason for your request...'
-                      : 'Tuliskan alasan dan keterangan pengajuan Anda...'
-              }
-              autoCapitalize="sentences"
-              multiline
-              errorMessage={reasonError}
-            />
+                      ? 'Approved'
+                      : 'Disetujui'
+                    : item.status === 'REJECTED'
+                      ? isEn
+                        ? 'Rejected'
+                        : 'Ditolak'
+                      : isEn
+                        ? 'Pending'
+                        : 'Menunggu'
+                }
+                tone={
+                  item.status === 'APPROVED'
+                    ? 'success'
+                    : item.status === 'REJECTED'
+                      ? 'danger'
+                      : 'warning'
+                }
+              />
+            </View>
 
-            {submitError ? (
-              <Text style={[styles.errorText, { color: palette.dangerBorder }]}>
-                {submitError}
+            <Text style={[styles.dateRange, { color: palette.textSecondary }]}>
+              {isEn ? 'Period' : 'Periode'}: {item.startDate.slice(0, 10)}{' '}
+              {isEn ? 'to' : 's.d.'} {item.endDate.slice(0, 10)}
+            </Text>
+            {item.correctedClockIn || item.correctedClockOut ? (
+              <Text style={[styles.dateRange, { color: palette.accentSubtleText }]}>
+                {isEn ? 'Correction' : 'Koreksi Jam'}:{' '}
+                {item.correctedClockIn
+                  ? `${isEn ? 'In' : 'Masuk'} ${item.correctedClockIn}`
+                  : ''}
+                {item.correctedClockIn && item.correctedClockOut ? ' | ' : ''}
+                {item.correctedClockOut
+                  ? `${isEn ? 'Out' : 'Pulang'} ${item.correctedClockOut}`
+                  : ''}
               </Text>
             ) : null}
-
-            <AppButton
-              label={isEn ? 'Submit Request' : 'Kirim Pengajuan'}
-              variant="primary"
-              loading={isSubmitting}
-              loadingLabel={isEn ? 'Submitting...' : 'Mengirim Pengajuan...'}
-              onPress={() => {
-                void handleSubmit();
-              }}
-            />
+            <Text style={[styles.reasonBody, { color: palette.textPrimary }]}>
+              {item.reason}
+            </Text>
           </View>
-        ) : null}
-
-        {/* Status Filter Bar */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterChipsRow}
-        >
-          {(
-            [
-              { id: 'ALL' as const, label: `${isEn ? 'All' : 'Semua'} (${counts.ALL})` },
-              {
-                id: 'PENDING' as const,
-                label: `${isEn ? 'Pending' : 'Menunggu'} (${counts.PENDING})`,
-              },
-              {
-                id: 'APPROVED' as const,
-                label: `${isEn ? 'Approved' : 'Disetujui'} (${counts.APPROVED})`,
-              },
-              {
-                id: 'REJECTED' as const,
-                label: `${isEn ? 'Rejected' : 'Ditolak'} (${counts.REJECTED})`,
-              },
-            ]
-          ).map((chip) => {
-            const active = statusFilter === chip.id;
-            return (
-              <Pressable
-                key={chip.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setStatusFilter(chip.id)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? palette.accent : palette.surface,
-                    borderColor: active ? palette.borderFocus : palette.border,
-                  },
-                  webCursor,
-                ]}
-              >
-                <Text
-                  style={{
-                    color: active ? palette.accentText : palette.textPrimary,
-                    fontSize: 13,
-                    fontWeight: '700',
-                  }}
-                >
-                  {chip.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <View style={styles.listSection}>
-          <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
-            {isEn ? 'Request History' : 'Riwayat Pengajuan'}
-          </Text>
-
-          {isLoading ? (
-            <SkeletonCardList
-              count={3}
-              accessibilityLabel={
-                isEn ? 'Loading requests' : 'Memuat daftar pengajuan'
-              }
-            />
-          ) : loadError ? (
-            <StateNotice
-              kind="error"
-              title={isEn ? 'Failed to Load Requests' : 'Gagal Memuat Pengajuan'}
-              description={loadError}
-              actionLabel={isEn ? 'Reload' : 'Muat Ulang'}
-              onAction={() => {
-                void loadData();
-              }}
-            />
-          ) : filteredRequests.length === 0 ? (
-            <StateNotice
-              kind="empty"
-              title={
-                statusFilter === 'ALL'
-                  ? isEn
-                    ? 'No Requests Yet'
-                    : 'Belum Ada Pengajuan'
-                  : isEn
-                    ? 'No Matching Requests'
-                    : 'Tidak Ada Pengajuan Sesuai Filter'
-              }
-              description={
-                statusFilter === 'ALL'
-                  ? isEn
-                    ? 'You have not submitted any leave or clock correction requests. Tap New Request above if needed.'
-                    : 'Anda belum pernah mengajukan izin, cuti, atau koreksi jam absensi. Tekan tombol Ajukan Izin Baru di atas bila diperlukan.'
-                  : isEn
-                    ? 'Switch the status filter to All to view your other requests.'
-                    : 'Ubah filter status ke Semua untuk melihat pengajuan lainnya.'
-              }
-            />
-          ) : (
-            filteredRequests.map((item) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.requestCard,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                  },
-                ]}
-              >
-                <View style={styles.requestTopRow}>
-                  <Text style={[styles.requestType, { color: palette.textPrimary }]}>
-                    {getRequestTypeLabel(item.type, isEn)}
-                  </Text>
-                  <StatusBadge
-                    label={
-                      item.status === 'APPROVED'
-                        ? isEn
-                          ? 'Approved'
-                          : 'Disetujui'
-                        : item.status === 'REJECTED'
-                          ? isEn
-                            ? 'Rejected'
-                            : 'Ditolak'
-                          : isEn
-                            ? 'Pending'
-                            : 'Menunggu'
-                    }
-                    tone={
-                      item.status === 'APPROVED'
-                        ? 'success'
-                        : item.status === 'REJECTED'
-                          ? 'danger'
-                          : 'warning'
-                    }
-                  />
-                </View>
-
-                <Text style={[styles.dateRange, { color: palette.textSecondary }]}>
-                  {isEn ? 'Period' : 'Periode'}: {item.startDate.slice(0, 10)}{' '}
-                  {isEn ? 'to' : 's.d.'} {item.endDate.slice(0, 10)}
-                </Text>
-                {item.correctedClockIn || item.correctedClockOut ? (
-                  <Text style={[styles.dateRange, { color: palette.accentSubtleText }]}>
-                    {isEn ? 'Correction' : 'Koreksi Jam'}:{' '}
-                    {item.correctedClockIn
-                      ? `${isEn ? 'In' : 'Masuk'} ${item.correctedClockIn}`
-                      : ''}
-                    {item.correctedClockIn && item.correctedClockOut ? ' | ' : ''}
-                    {item.correctedClockOut
-                      ? `${isEn ? 'Out' : 'Pulang'} ${item.correctedClockOut}`
-                      : ''}
-                  </Text>
-                ) : null}
-                <Text style={[styles.reasonBody, { color: palette.textPrimary }]}>
-                  {item.reason}
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
-      </ScrollView>
+        )}
+      />
 
       <DatePickerModal
         visible={pickerTarget !== null}
@@ -754,6 +768,9 @@ export default function LeaveAndCorrectionScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  headerStack: {
+    gap: 16,
   },
   scrollContent: {
     padding: 16,
@@ -848,7 +865,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: RADII.button,
     borderWidth: 1,

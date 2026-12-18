@@ -63,9 +63,6 @@ export function GeofenceTelemetryCard({
     >
       <View style={styles.headerRow}>
         <View style={styles.branchInfo}>
-          <Text style={[styles.sectionEyebrow, { color: palette.textSecondary }]}>
-            {isEn ? 'Assignment Point' : 'Titik Penugasan'}
-          </Text>
           <Text style={[styles.branchName, { color: palette.textPrimary }]}>
             {branch
               ? branch.name
@@ -90,8 +87,7 @@ export function GeofenceTelemetryCard({
         style={[
           styles.telemetryBox,
           {
-            backgroundColor: palette.surfaceElevated,
-            borderColor: palette.border,
+            borderTopColor: palette.border,
           },
         ]}
       >
@@ -230,10 +226,6 @@ const styles = StyleSheet.create({
     minWidth: 180,
     gap: 2,
   },
-  sectionEyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
   branchName: {
     fontSize: 17,
     fontWeight: '700',
@@ -243,9 +235,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   telemetryBox: {
-    padding: 12,
-    borderRadius: RADII.input,
-    borderWidth: 1,
+    paddingTop: 12,
+    borderTopWidth: 1,
     gap: 10,
   },
   distanceRow: {

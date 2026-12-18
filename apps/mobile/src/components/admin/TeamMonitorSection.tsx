@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -53,6 +53,8 @@ export interface TeamMonitorSectionProps {
   onReloadMonthlyRecap: () => void;
 }
 
+const TEAM_PAGE_SIZE = 25;
+
 export function TeamMonitorSection({
   teamViewMode,
   onChangeViewMode,
@@ -79,6 +81,20 @@ export function TeamMonitorSection({
 }: TeamMonitorSectionProps) {
   const palette = useThemeStore((state) => state.palette);
   const isEn = useLanguageStore((state) => state.language) === 'en';
+  const [visibleLimit, setVisibleLimit] = useState(TEAM_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(TEAM_PAGE_SIZE);
+  }, [teamViewMode, teamStatusFilter, teamSearch]);
+
+  const visibleMonthlyRecap = useMemo(
+    () => monthlyRecap.slice(0, visibleLimit),
+    [monthlyRecap, visibleLimit],
+  );
+  const visibleTeamEntries = useMemo(
+    () => filteredTeamEntries.slice(0, visibleLimit),
+    [filteredTeamEntries, visibleLimit],
+  );
 
   const presentCount = teamEntries.filter(
     (e) => e.monitorStatus === 'PRESENT' || e.monitorStatus === 'REMOTE',
@@ -263,7 +279,8 @@ export function TeamMonitorSection({
             }
           />
         ) : (
-          monthlyRecap.map((row) => {
+          <>
+            {visibleMonthlyRecap.map((row) => {
             const workHours = Math.floor(row.totalWorkMinutes / 60);
             const workMins = row.totalWorkMinutes % 60;
             return (
@@ -375,7 +392,19 @@ export function TeamMonitorSection({
                 </View>
               </View>
             );
-          })
+          })}
+          {monthlyRecap.length > visibleLimit ? (
+            <AppButton
+              label={
+                isEn
+                  ? `Show More (${monthlyRecap.length - visibleLimit} remaining)`
+                  : `Tampilkan Lebih Banyak (${monthlyRecap.length - visibleLimit} tersisa)`
+              }
+              variant="secondary"
+              onPress={() => setVisibleLimit((prev) => prev + TEAM_PAGE_SIZE)}
+            />
+          ) : null}
+        </>
         )
       ) : isLoadingTeam ? (
         <SkeletonCardList
@@ -578,7 +607,8 @@ export function TeamMonitorSection({
               }
             />
           ) : (
-            filteredTeamEntries.map((entry) => {
+            <>
+              {visibleTeamEntries.map((entry) => {
               const statusConfig = {
                 PRESENT: {
                   label: isEn ? 'On Time' : 'Hadir Tepat Waktu',
@@ -676,7 +706,19 @@ export function TeamMonitorSection({
                   ) : null}
                 </View>
               );
-            })
+            })}
+            {filteredTeamEntries.length > visibleLimit ? (
+              <AppButton
+                label={
+                  isEn
+                    ? `Show More (${filteredTeamEntries.length - visibleLimit} remaining)`
+                    : `Tampilkan Lebih Banyak (${filteredTeamEntries.length - visibleLimit} tersisa)`
+                }
+                variant="secondary"
+                onPress={() => setVisibleLimit((prev) => prev + TEAM_PAGE_SIZE)}
+              />
+            ) : null}
+          </>
           )}
         </>
       )}
@@ -719,7 +761,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   monthStepBtn: {
-    width: 40,
+    width: 44,
     height: 44,
     borderRadius: RADII.input,
     borderWidth: 1,
@@ -731,7 +773,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetChip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: RADII.button,
     borderWidth: 1,
