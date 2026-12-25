@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   legendLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   weekdayRow: {
@@ -886,7 +886,7 @@ const styles = StyleSheet.create({
   weekdayCell: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   calendarGrid: {

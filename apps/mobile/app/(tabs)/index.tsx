@@ -133,6 +133,7 @@ export default function AttendanceHomeScreen() {
   } | null>(null);
   const [isUpdatingBreak, setIsUpdatingBreak] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [showGpsDetails, setShowGpsDetails] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -209,6 +210,16 @@ export default function AttendanceHomeScreen() {
   const hasClockedOut = Boolean(
     todayAttendance?.clockOutTime || queuedClockOutToday,
   );
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!hasClockedIn || hasClockedOut) return;
+    setNowTick(Date.now());
+    const timer = setInterval(() => {
+      setNowTick(Date.now());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [hasClockedIn, hasClockedOut]);
 
   const nextAction: OfflineQueueAction | null = !hasClockedIn
     ? 'CLOCK_IN'
@@ -536,7 +547,7 @@ export default function AttendanceHomeScreen() {
   const completedBreakMins = todayAttendance?.breakDurationMins ?? 0;
   const activeBreakMs =
     isOnBreak && todayAttendance?.breakStartTime
-      ? Math.max(0, Date.now() - new Date(todayAttendance.breakStartTime).getTime())
+      ? Math.max(0, nowTick - new Date(todayAttendance.breakStartTime).getTime())
       : 0;
   const totalBreakMs = completedBreakMins * 60_000 + activeBreakMs;
 
@@ -546,7 +557,7 @@ export default function AttendanceHomeScreen() {
           0,
           (hasClockedOut && clockOutIso
             ? new Date(clockOutIso).getTime()
-            : Date.now()) - new Date(clockInIso).getTime(),
+            : nowTick) - new Date(clockInIso).getTime(),
         )
       : 0;
   const elapsedMs = Math.max(0, grossElapsedMs - totalBreakMs);
@@ -672,6 +683,23 @@ export default function AttendanceHomeScreen() {
                   year: 'numeric',
                 })}
               </Text>
+              <Pressable
+                onPress={() => setJadwalModalVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel={isEn ? 'Open shift schedule' : 'Buka jadwal shift'}
+                style={[styles.shiftInlineBtn, webCursor]}
+              >
+                <Text
+                  style={[styles.shiftInlineText, { color: palette.accentSubtleText }]}
+                  numberOfLines={1}
+                >
+                  {user.shift
+                    ? `${user.shift.name} · ${user.shift.startTime}–${user.shift.endTime}`
+                    : isEn
+                      ? 'Flexible Shift'
+                      : 'Shift Fleksibel'}
+                </Text>
+              </Pressable>
             </View>
             <LiveClockBadge />
           </View>
@@ -1110,96 +1138,64 @@ export default function AttendanceHomeScreen() {
           </View>
         </Pressable>
 
-        {/* Jadwal Hari Ini */}
-        <Pressable
-          onPress={() => setJadwalModalVisible(true)}
-          accessibilityRole="button"
-          style={[
-            styles.scheduleCard,
-            { backgroundColor: palette.surface, borderColor: palette.border },
-            webCursor,
-          ]}
-        >
-          <View
-            style={[
-              styles.scheduleIconBox,
-              { backgroundColor: palette.surfaceElevated },
-            ]}
-          >
-            <PulseCalendarIcon
-              size={20}
-              color={palette.textPrimary}
-              accent={palette.accent}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
-              {isEn ? "Today's Schedule" : 'Jadwal Hari Ini'}
-            </Text>
-            <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
-              {user.shift
-                ? `${user.shift.name} (${user.shift.startTime} - ${user.shift.endTime})`
-                : isEn
-                  ? 'Flexible Shift'
-                  : 'Shift Fleksibel'}
-            </Text>
-          </View>
-          <PulseChevronIcon size={18} color={palette.textSecondary} />
-        </Pressable>
-
-        {/* Announcements / Pengumuman */}
-        {announcements.length > 0 ? (
-          <View style={{ gap: 10 }}>
-            <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
-              {isEn ? 'Announcements' : 'Pengumuman'}
-            </Text>
-            {announcements.slice(0, 3).map((ann) => (
+        {/* Pengumuman Ringkas (1 baris, ketuk untuk lihat semua di Notifikasi) */}
+        {(() => {
+          const latestAnnouncement = announcements[0];
+          if (!latestAnnouncement) return null;
+          return (
+            <Pressable
+              onPress={() => {
+                setNotificationsSeen(true);
+                setNotifModalVisible(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isEn
+                  ? `View ${announcements.length} announcement(s)`
+                  : `Lihat ${announcements.length} pengumuman`
+              }
+              style={[
+                styles.scheduleCard,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+                webCursor,
+              ]}
+            >
               <View
-                key={ann.id}
                 style={[
-                  styles.announcementCard,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
+                  styles.summaryIcon,
+                  { backgroundColor: palette.warningBg },
                 ]}
               >
-                <View style={styles.announcementHeader}>
-                  <View
-                    style={[
-                      styles.summaryIcon,
-                      { backgroundColor: palette.warningBg },
-                    ]}
-                  >
-                    <PulseMegaphoneIcon
-                      size={18}
-                      color={palette.accentSubtleText}
-                      accent={palette.accent}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[styles.scheduleTitle, { color: palette.textPrimary }]}
-                    >
-                      {ann.title}
-                    </Text>
-                    <Text
-                      style={[styles.clockLabel, { color: palette.textSecondary }]}
-                    >
-                      {ann.createdBy.fullName} |{' '}
-                      {new Date(ann.createdAt).toLocaleDateString(
-                        isEn ? 'en-US' : 'id-ID',
-                        { day: 'numeric', month: 'short' },
-                      )}
-                    </Text>
-                  </View>
-                </View>
+                <PulseMegaphoneIcon
+                  size={18}
+                  color={palette.accentSubtleText}
+                  accent={palette.accent}
+                />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text
-                  style={[styles.blockReasonText, { color: palette.textSecondary }]}
+                  style={[styles.scheduleTitle, { color: palette.textPrimary }]}
+                  numberOfLines={1}
                 >
-                  {ann.body}
+                  {latestAnnouncement.title}
+                </Text>
+                <Text
+                  style={[styles.clockLabel, { color: palette.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {announcements.length > 1
+                    ? isEn
+                      ? `+${announcements.length - 1} more · Tap to read`
+                      : `+${announcements.length - 1} lainnya · Ketuk untuk baca`
+                    : isEn
+                      ? `${latestAnnouncement.createdBy.fullName} · Tap to read`
+                      : `${latestAnnouncement.createdBy.fullName} · Ketuk untuk baca`}
                 </Text>
               </View>
-            ))}
-          </View>
-        ) : null}
+              <PulseChevronIcon size={18} color={palette.textSecondary} />
+            </Pressable>
+          );
+        })()}
 
         {/* Ringkasan Bulan Ini (Unified Editorial Metric Ledger) */}
         <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
@@ -1285,11 +1281,110 @@ export default function AttendanceHomeScreen() {
           </View>
         </View>
 
-        <GeofenceTelemetryCard
-          branch={user.branch}
-          isRemoteWorker={user.isRemoteWorker}
-          geofence={geofence}
-        />
+        {/* GPS & Geofence ringkas (otomatis terbuka bila ada kendala lokasi/radius) */}
+        {(() => {
+          const hasGpsIssue =
+            geofence.isMockedLocation ||
+            geofence.permissionStatus === 'DENIED' ||
+            Boolean(geofence.error) ||
+            (!user.isRemoteWorker &&
+              geofence.latitude !== null &&
+              !geofence.isWithinRadius);
+          const expanded = showGpsDetails || hasGpsIssue;
+
+          return (
+            <View style={{ gap: 10 }}>
+              <Pressable
+                onPress={() => setShowGpsDetails((prev) => !prev)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                accessibilityLabel={
+                  isEn
+                    ? 'Toggle branch GPS details'
+                    : 'Tampilkan atau sembunyikan detail GPS cabang'
+                }
+                style={[
+                  styles.gpsCompactBar,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                  webCursor,
+                ]}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={[styles.scheduleTitle, { color: palette.textPrimary }]}
+                    numberOfLines={1}
+                  >
+                    {user.branch?.name ??
+                      (user.isRemoteWorker
+                        ? isEn
+                          ? 'Remote / Field'
+                          : 'Mode Remote / Lapangan'
+                        : isEn
+                          ? 'Branch'
+                          : 'Cabang')}
+                  </Text>
+                  <Text style={[styles.clockLabel, { color: palette.textSecondary }]}>
+                    {geofence.distanceMeters !== null
+                      ? `${Math.round(geofence.distanceMeters)}m / ${user.branch?.radiusMeters ?? 100}m`
+                      : user.isRemoteWorker
+                        ? isEn
+                          ? 'No radius limit'
+                          : 'Bebas radius'
+                        : isEn
+                          ? 'Checking GPS...'
+                          : 'Memeriksa GPS...'}
+                  </Text>
+                </View>
+                <StatusBadge
+                  label={
+                    geofence.isMockedLocation
+                      ? isEn
+                        ? 'Mock GPS'
+                        : 'Lokasi Palsu'
+                      : geofence.permissionStatus === 'DENIED'
+                        ? isEn
+                          ? 'Denied'
+                          : 'Izin Ditolak'
+                        : user.isRemoteWorker
+                          ? 'Remote'
+                          : geofence.isWithinRadius
+                            ? isEn
+                              ? 'In Radius'
+                              : 'Dalam Radius'
+                            : isEn
+                              ? 'Out of Radius'
+                              : 'Luar Radius'
+                  }
+                  tone={
+                    geofence.isMockedLocation ||
+                    geofence.permissionStatus === 'DENIED'
+                      ? 'danger'
+                      : user.isRemoteWorker || geofence.isWithinRadius
+                        ? 'success'
+                        : 'warning'
+                  }
+                />
+                <Text style={[styles.gpsToggleText, { color: palette.accentSubtleText }]}>
+                  {expanded
+                    ? isEn
+                      ? 'Hide'
+                      : 'Tutup'
+                    : isEn
+                      ? 'Detail'
+                      : 'Detail'}
+                </Text>
+              </Pressable>
+
+              {expanded ? (
+                <GeofenceTelemetryCard
+                  branch={user.branch}
+                  isRemoteWorker={user.isRemoteWorker}
+                  geofence={geofence}
+                />
+              ) : null}
+            </View>
+          );
+        })()}
       </View>
 
       <SelfieCaptureModal
@@ -1710,25 +1805,28 @@ export default function AttendanceHomeScreen() {
             onPress={() => setJadwalModalVisible(false)}
             style={StyleSheet.absoluteFill}
           />
-          <ScrollView
-            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
-            keyboardShouldPersistTaps="handled"
-            pointerEvents="box-none"
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: palette.surface,
+                maxHeight: '88%',
+                paddingBottom: Math.max(20, insets.bottom + 12),
+              },
+            ]}
           >
-            <View
-              style={[
-                styles.modalSheet,
-                {
-                  backgroundColor: palette.surface,
-                  paddingBottom: Math.max(20, insets.bottom + 12),
-                },
-              ]}
-            >
-              <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
-              <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
-                {isEn ? 'Weekly Shift Roster & Swap' : 'Roster Shift Mingguan & Tukar Shift'}
-              </Text>
+            <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
+            <Text style={[styles.sectionHeading, { color: palette.textPrimary }]}>
+              {isEn ? 'Weekly Shift Roster & Swap' : 'Roster Shift Mingguan & Tukar Shift'}
+            </Text>
 
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+              showsVerticalScrollIndicator
+            >
               {(rosterData?.days ?? []).map((day) => {
                 const dayLabel = (isEn ? WEEKDAY_LABELS_EN : WEEKDAY_LABELS_ID)[
                   day.dayOfWeek - 1
@@ -1761,16 +1859,14 @@ export default function AttendanceHomeScreen() {
                   <Text style={[styles.scheduleTitle, { color: palette.textPrimary }]}>
                     {isEn ? 'Request Shift Swap' : 'Ajukan Tukar Shift'}
                   </Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 8 }}
-                  >
+                  <View style={styles.swapChipGrid}>
                     {rosterData.colleagues.map((col) => {
                       const active = swapTargetId === col.id;
                       return (
                         <Pressable
                           key={col.id}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: active }}
                           onPress={() => setSwapTargetId(col.id)}
                           style={[
                             styles.swapChip,
@@ -1797,7 +1893,7 @@ export default function AttendanceHomeScreen() {
                         </Pressable>
                       );
                     })}
-                  </ScrollView>
+                  </View>
 
                   <AppTextInput
                     label={isEn ? 'Swap Date (YYYY-MM-DD)' : 'Tanggal Tukar (YYYY-MM-DD)'}
@@ -1887,14 +1983,14 @@ export default function AttendanceHomeScreen() {
                   ))}
                 </View>
               ) : null}
+            </ScrollView>
 
-              <AppButton
-                label={isEn ? 'Close' : 'Tutup'}
-                variant="primary"
-                onPress={() => setJadwalModalVisible(false)}
-              />
-            </View>
-          </ScrollView>
+            <AppButton
+              label={isEn ? 'Close' : 'Tutup'}
+              variant="primary"
+              onPress={() => setJadwalModalVisible(false)}
+            />
+          </View>
         </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
@@ -2006,6 +2102,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
+  shiftInlineBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+  },
+  shiftInlineText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  gpsCompactBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  gpsToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   clockRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -2111,7 +2229,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickMenuLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   weekStripCard: {
@@ -2140,7 +2258,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   weekDayLabel: {
-    fontSize: 11,
+    fontSize: 12,
   },
   weekDayNum: {
     fontSize: 13,
@@ -2260,6 +2378,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  swapChipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   swapChip: {
     minHeight: 44,

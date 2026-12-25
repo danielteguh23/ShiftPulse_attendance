@@ -19,6 +19,7 @@ import {
   type UserRole,
 } from '@/components/admin-web/adminApi';
 import { AdminLoginView } from '@/components/admin-web/AdminLoginView';
+import { escapeHtml } from '@/components/admin-web/adminFormat';
 import {
   AnalyticsTab,
   PayrollTab,
@@ -136,6 +137,9 @@ function formatTime(iso: string | null | undefined): string {
 export function AdminDashboardShell() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [lang, setLang] = useState<'id' | 'en'>('id');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [extraTabRefreshSignal, setExtraTabRefreshSignal] = useState(0);
   const isEn = lang === 'en';
 
   const [user, setUser] = useState<AuthUserProfile | null>(null);
@@ -238,6 +242,8 @@ export function AdminDashboardShell() {
   const [confirmDelete, setConfirmDelete] = useState<{
     title: string;
     message: string;
+    confirmLabel?: string;
+    tone?: 'danger' | 'primary';
     onConfirm: () => Promise<void>;
   } | null>(null);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -247,8 +253,58 @@ export function AdminDashboardShell() {
   }, []);
 
   useEffect(() => {
+    try {
+      const savedTheme = window.localStorage.getItem('shiftpulse.admin.theme');
+      const savedLang = window.localStorage.getItem('shiftpulse.admin.lang');
+      const savedCollapsed = window.localStorage.getItem(
+        'shiftpulse.admin.sidebarCollapsed',
+      );
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        setTheme(savedTheme);
+      }
+      if (savedLang === 'id' || savedLang === 'en') {
+        setLang(savedLang);
+      }
+      if (savedCollapsed === 'true') {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts.
+    } finally {
+      setPrefsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    if (!prefsLoaded) return;
+    try {
+      window.localStorage.setItem('shiftpulse.admin.theme', theme);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [theme, prefsLoaded]);
+
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    try {
+      window.localStorage.setItem('shiftpulse.admin.lang', lang);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [lang, prefsLoaded]);
+
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    try {
+      window.localStorage.setItem(
+        'shiftpulse.admin.sidebarCollapsed',
+        String(sidebarCollapsed),
+      );
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [sidebarCollapsed, prefsLoaded]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -686,8 +742,8 @@ export function AdminDashboardShell() {
       .map(
         (row) => `
       <tr>
-        <td><strong>${row.user.fullName}</strong><br/><span class="muted">${row.user.role}</span></td>
-        <td>${row.user.branch?.name ?? '-'}</td>
+        <td><strong>${escapeHtml(row.user.fullName)}</strong><br/><span class="muted">${escapeHtml(row.user.role)}</span></td>
+        <td>${escapeHtml(row.user.branch?.name ?? '-')}</td>
         <td class="num">${row.presentDays}</td>
         <td class="num">${row.onTimeDays}</td>
         <td class="num">${row.lateDays}x (${row.totalLateMinutes}m)</td>
@@ -701,7 +757,7 @@ export function AdminDashboardShell() {
 <html>
 <head>
 <meta charset="utf-8" />
-<title>ShiftPulse Monthly Attendance Report (${exportMonth})</title>
+<title>ShiftPulse Monthly Attendance Report (${escapeHtml(exportMonth)})</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; color: #1C1917; max-width: 960px; margin: 28px auto; padding: 20px; }
   .head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #1C1917; padding-bottom: 12px; margin-bottom: 20px; }
@@ -716,8 +772,8 @@ export function AdminDashboardShell() {
 </head>
 <body>
   <div class="head">
-    <div><h1>ShiftPulse: ${user.tenant.name}</h1><div class="muted">${isEn ? 'Monthly Team Attendance Report' : 'Laporan Rekap Kehadiran Bulanan Tim'}</div></div>
-    <div class="muted">${isEn ? 'Period' : 'Periode'}: <strong>${exportMonth}</strong></div>
+    <div><h1>ShiftPulse: ${escapeHtml(user.tenant.name)}</h1><div class="muted">${isEn ? 'Monthly Team Attendance Report' : 'Laporan Rekap Kehadiran Bulanan Tim'}</div></div>
+    <div class="muted">${isEn ? 'Period' : 'Periode'}: <strong>${escapeHtml(exportMonth)}</strong></div>
   </div>
   <table>
     <thead>
@@ -734,8 +790,8 @@ export function AdminDashboardShell() {
     <tbody>${rowsHtml}</tbody>
   </table>
   <div class="footer">
-    <span>${isEn ? 'Printed by' : 'Dicetak oleh'}: ${user.fullName} (${user.role})</span>
-    <span>${new Date().toLocaleString(isEn ? 'en-US' : 'id-ID')}</span>
+    <span>${isEn ? 'Printed by' : 'Dicetak oleh'}: ${escapeHtml(user.fullName)} (${escapeHtml(user.role)})</span>
+    <span>${escapeHtml(new Date().toLocaleString(isEn ? 'en-US' : 'id-ID'))}</span>
   </div>
 </body>
 </html>`);
@@ -747,25 +803,39 @@ export function AdminDashboardShell() {
   const handleBulkApproveAll = async () => {
     if (pendingRequests.length === 0 || isBulkApproving) return;
     setIsBulkApproving(true);
+    let approvedCount = 0;
+    let firstError: string | null = null;
     try {
       for (const req of pendingRequests) {
-        await adminFetch(`/api/requests/${req.id}`, {
-          method: 'PATCH',
-          body: { status: 'APPROVED' },
-        });
+        try {
+          await adminFetch(`/api/requests/${req.id}`, {
+            method: 'PATCH',
+            body: { status: 'APPROVED' },
+          });
+          approvedCount += 1;
+        } catch (err) {
+          if (!firstError) {
+            firstError =
+              err instanceof Error ? err.message : 'Gagal menyetujui pengajuan.';
+          }
+        }
       }
       await loadRequests();
-      showToast(
-        'success',
-        isEn
-          ? `${pendingRequests.length} pending requests approved.`
-          : `${pendingRequests.length} pengajuan berhasil disetujui sekaligus.`,
-      );
-    } catch (err) {
-      showToast(
-        'danger',
-        err instanceof Error ? err.message : 'Gagal menyetujui semua pengajuan.',
-      );
+      if (firstError) {
+        showToast(
+          'danger',
+          isEn
+            ? `${approvedCount}/${pendingRequests.length} approved. Some failed: ${firstError}`
+            : `${approvedCount}/${pendingRequests.length} disetujui. Sebagian gagal: ${firstError}`,
+        );
+      } else {
+        showToast(
+          'success',
+          isEn
+            ? `${approvedCount} pending requests approved.`
+            : `${approvedCount} pengajuan berhasil disetujui sekaligus.`,
+        );
+      }
     } finally {
       setIsBulkApproving(false);
     }
@@ -814,14 +884,45 @@ export function AdminDashboardShell() {
   };
 
   return (
-    <div className="sp-shell">
+    <div className={`sp-shell${sidebarCollapsed ? ' is-collapsed' : ''}`}>
       <aside className="sp-sidebar">
         <div className="sp-brand">
           <img src="/shiftpulse-logo.jpeg" alt="Logo ShiftPulse" />
-          <div>
+          <div className="sp-brand-text">
             <div className="sp-brand-title">ShiftPulse</div>
             <div className="sp-brand-sub">{user.tenant.name}</div>
           </div>
+          <button
+            type="button"
+            className="sp-sidebar-toggle"
+            aria-label={
+              sidebarCollapsed
+                ? isEn
+                  ? 'Expand sidebar'
+                  : 'Perlebar sidebar'
+                : isEn
+                  ? 'Collapse sidebar'
+                  : 'Rampingkan sidebar'
+            }
+            title={
+              sidebarCollapsed
+                ? isEn
+                  ? 'Expand sidebar'
+                  : 'Perlebar sidebar'
+                : isEn
+                  ? 'Collapse sidebar'
+                  : 'Rampingkan sidebar'
+            }
+            onClick={() => setSidebarCollapsed((c) => !c)}
+          >
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              {sidebarCollapsed ? (
+                <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <path d="M15 6l-6 6 6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              )}
+            </svg>
+          </button>
         </div>
 
         <nav className="sp-nav" aria-label="Admin Navigation">
@@ -835,6 +936,8 @@ export function AdminDashboardShell() {
                 key={item.id}
                 type="button"
                 className="sp-nav-btn"
+                title={item.label}
+                aria-label={item.label}
                 aria-current={activeTab === item.id ? 'page' : undefined}
                 onClick={() => {
                   setActiveTab(item.id);
@@ -843,10 +946,10 @@ export function AdminDashboardShell() {
               >
                 <span className="sp-nav-btn-left">
                   {item.icon}
-                  <span>{item.label}</span>
+                  <span className="sp-nav-label">{item.label}</span>
                 </span>
                 {item.badge && item.badge > 0 ? (
-                  <span className="sp-badge sp-badge-warning tabular">
+                  <span className="sp-badge sp-badge-warning tabular sp-nav-badge">
                     {item.badge}
                   </span>
                 ) : null}
@@ -863,6 +966,8 @@ export function AdminDashboardShell() {
                 key={item.id}
                 type="button"
                 className="sp-nav-btn"
+                title={item.label}
+                aria-label={item.label}
                 aria-current={activeTab === item.id ? 'page' : undefined}
                 onClick={() => {
                   setActiveTab(item.id);
@@ -871,7 +976,7 @@ export function AdminDashboardShell() {
               >
                 <span className="sp-nav-btn-left">
                   {item.icon}
-                  <span>{item.label}</span>
+                  <span className="sp-nav-label">{item.label}</span>
                 </span>
               </button>
             ))}
@@ -879,8 +984,10 @@ export function AdminDashboardShell() {
 
         <div className="sp-profile-box">
           <div className="sp-profile-row">
-            <span className="sp-avatar">{getInitials(user.fullName)}</span>
-            <div style={{ minWidth: 0, flex: 1 }}>
+            <span className="sp-avatar" title={user.fullName}>
+              {getInitials(user.fullName)}
+            </span>
+            <div className="sp-profile-meta" style={{ minWidth: 0, flex: 1 }}>
               <div
                 style={{
                   fontSize: 13.5,
@@ -894,7 +1001,7 @@ export function AdminDashboardShell() {
               </div>
               <div
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: 'var(--text-secondary)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -907,18 +1014,32 @@ export function AdminDashboardShell() {
           </div>
           <button
             type="button"
-            className="sp-btn sp-btn-danger"
+            className="sp-btn sp-btn-danger sp-signout-btn"
+            title={isEn ? 'Sign Out' : 'Keluar Akun'}
+            aria-label={isEn ? 'Sign Out' : 'Keluar Akun'}
             onClick={() => {
               clearStoredTokens();
               setUser(null);
             }}
           >
-            {isEn ? 'Sign Out' : 'Keluar Akun'}
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M16 17l5-5-5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M21 12H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sp-nav-label">{isEn ? 'Sign Out' : 'Keluar Akun'}</span>
           </button>
         </div>
       </aside>
 
-      <div className="sp-main">
+      <div
+        className="sp-main"
+        onClick={() => {
+          if (!sidebarCollapsed) {
+            setSidebarCollapsed(true);
+          }
+        }}
+      >
         <header className="sp-topbar">
           <div>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
@@ -935,11 +1056,17 @@ export function AdminDashboardShell() {
             <button
               type="button"
               className="sp-btn sp-btn-secondary"
-              style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+              style={{ minHeight: 40, padding: '0 12px', fontSize: 12 }}
               onClick={() => {
                 if (activeTab === 'TEAM') {
                   void loadTeam();
                   if (teamMode === 'MONTHLY') void loadMonthlyRecap(exportMonth);
+                } else if (
+                  activeTab === 'ANALYTICS' ||
+                  activeTab === 'ROSTER' ||
+                  activeTab === 'PAYROLL'
+                ) {
+                  setExtraTabRefreshSignal((n) => n + 1);
                 } else if (activeTab === 'APPROVALS') {
                   void loadRequests();
                 } else if (activeTab === 'ANNOUNCEMENTS') {
@@ -961,7 +1088,7 @@ export function AdminDashboardShell() {
             <button
               type="button"
               className="sp-btn sp-btn-secondary"
-              style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+              style={{ minHeight: 40, padding: '0 12px', fontSize: 12 }}
               onClick={() => setLang((l) => (l === 'id' ? 'en' : 'id'))}
             >
               {isEn ? 'EN' : 'ID'}
@@ -969,7 +1096,7 @@ export function AdminDashboardShell() {
             <button
               type="button"
               className="sp-btn sp-btn-secondary"
-              style={{ minHeight: 38, padding: '0 12px', fontSize: 12 }}
+              style={{ minHeight: 40, padding: '0 12px', fontSize: 12 }}
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             >
               <IconSunMoon isDark={theme === 'dark'} />
@@ -1010,7 +1137,7 @@ export function AdminDashboardShell() {
               <button
                 type="button"
                 className="sp-btn sp-btn-secondary"
-                style={{ minHeight: 32, padding: '0 10px', fontSize: 12 }}
+                style={{ minHeight: 40, padding: '0 12px', fontSize: 12 }}
                 onClick={() => setToast(null)}
               >
                 {isEn ? 'Dismiss' : 'Tutup'}
@@ -1566,7 +1693,11 @@ export function AdminDashboardShell() {
 
           {/* TAB: ANALYTICS */}
           {activeTab === 'ANALYTICS' ? (
-            <AnalyticsTab isEn={isEn} onToast={showToast} />
+            <AnalyticsTab
+              isEn={isEn}
+              onToast={showToast}
+              refreshSignal={extraTabRefreshSignal}
+            />
           ) : null}
 
           {/* TAB: ROSTER & SHIFT SWAPS */}
@@ -1575,6 +1706,7 @@ export function AdminDashboardShell() {
               isEn={isEn}
               canEditRoster={canManageBranches}
               onToast={showToast}
+              refreshSignal={extraTabRefreshSignal}
             />
           ) : null}
 
@@ -1586,6 +1718,7 @@ export function AdminDashboardShell() {
               month={exportMonth}
               onChangeMonth={setExportMonth}
               onToast={showToast}
+              refreshSignal={extraTabRefreshSignal}
             />
           ) : null}
 
@@ -1604,7 +1737,19 @@ export function AdminDashboardShell() {
                       type="button"
                       className="sp-btn sp-btn-primary"
                       disabled={isBulkApproving}
-                      onClick={() => void handleBulkApproveAll()}
+                      onClick={() =>
+                        setConfirmDelete({
+                          title: isEn
+                            ? `Approve ${pendingRequests.length} Requests?`
+                            : `Setujui ${pendingRequests.length} Pengajuan?`,
+                          message: isEn
+                            ? 'All pending leave, overtime, and clock correction requests will be marked as APPROVED.'
+                            : 'Semua pengajuan izin, lembur, dan koreksi jam yang masih menunggu akan langsung diubah menjadi DISETUJUI.',
+                          confirmLabel: isEn ? 'Yes, Approve All' : 'Ya, Setujui Semua',
+                          tone: 'primary',
+                          onConfirm: handleBulkApproveAll,
+                        })
+                      }
                     >
                       {isBulkApproving
                         ? isEn
@@ -3332,7 +3477,7 @@ export function AdminDashboardShell() {
               </button>
               <button
                 type="button"
-                className="sp-btn sp-btn-danger"
+                className={`sp-btn ${confirmDelete.tone === 'primary' ? 'sp-btn-primary' : 'sp-btn-danger'}`}
                 style={{ flex: 1 }}
                 disabled={isConfirmingDelete}
                 onClick={async () => {
@@ -3343,7 +3488,7 @@ export function AdminDashboardShell() {
                   } catch (err) {
                     showToast(
                       'danger',
-                      err instanceof Error ? err.message : 'Gagal menghapus data.',
+                      err instanceof Error ? err.message : 'Gagal memproses tindakan.',
                     );
                     setConfirmDelete(null);
                   } finally {
@@ -3353,11 +3498,9 @@ export function AdminDashboardShell() {
               >
                 {isConfirmingDelete
                   ? isEn
-                    ? 'Deleting...'
-                    : 'Menghapus...'
-                  : isEn
-                    ? 'Yes, Delete'
-                    : 'Ya, Hapus'}
+                    ? 'Processing...'
+                    : 'Memproses...'
+                  : confirmDelete.confirmLabel ?? (isEn ? 'Yes, Delete' : 'Ya, Hapus')}
               </button>
             </div>
           </div>

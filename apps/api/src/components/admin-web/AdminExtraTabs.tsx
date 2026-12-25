@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch, type AuthUserProfile } from '@/components/admin-web/adminApi';
+import { csvSafeCell, escapeHtml } from '@/components/admin-web/adminFormat';
 import { IconDownload } from '@/components/admin-web/WebAdminIcons';
 
 export interface PayrollItem {
@@ -105,12 +106,14 @@ export function PayrollTab({
   month,
   onChangeMonth,
   onToast,
+  refreshSignal = 0,
 }: {
   user: AuthUserProfile;
   isEn: boolean;
   month: string;
   onChangeMonth: (next: string) => void;
   onToast: (tone: 'success' | 'danger', msg: string) => void;
+  refreshSignal?: number;
 }) {
   const [data, setData] = useState<PayrollResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -131,7 +134,7 @@ export function PayrollTab({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshSignal]);
 
   const handleExportPayrollCsv = () => {
     if (!data) return;
@@ -152,9 +155,9 @@ export function PayrollTab({
     const rows = data.items.map((item, idx) =>
       [
         idx + 1,
-        `"${item.user.fullName}"`,
-        item.user.role,
-        `"${item.user.branch?.name ?? '-'}"`,
+        csvSafeCell(item.user.fullName),
+        csvSafeCell(item.user.role),
+        csvSafeCell(item.user.branch?.name ?? '-'),
         item.presentDays,
         item.lateCount,
         item.overtimeHours,
@@ -190,7 +193,7 @@ export function PayrollTab({
     const rowsHtml = data.items
       .map(
         (it) => `<tr>
-        <td><strong>${it.user.fullName}</strong><br/><span class="m">${it.user.role} | ${it.user.branch?.name ?? '-'}</span></td>
+        <td><strong>${escapeHtml(it.user.fullName)}</strong><br/><span class="m">${escapeHtml(it.user.role)} | ${escapeHtml(it.user.branch?.name ?? '-')}</span></td>
         <td class="n">Rp ${it.baseSalary.toLocaleString('id-ID')}</td>
         <td class="n">+Rp ${it.attendanceAllowance.toLocaleString('id-ID')}</td>
         <td class="n">+Rp ${it.overtimePay.toLocaleString('id-ID')}</td>
@@ -199,15 +202,15 @@ export function PayrollTab({
       </tr>`,
       )
       .join('');
-    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Payroll ${data.month}</title><style>
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Payroll ${escapeHtml(data.month)}</title><style>
       body{font-family:system-ui,sans-serif;color:#1C1917;max-width:960px;margin:28px auto;padding:20px}
       .h{display:flex;justify-content:space-between;border-bottom:2px solid #1C1917;padding-bottom:12px;margin-bottom:20px}
       table{width:100%;border-collapse:collapse;font-size:13px}
       th,td{padding:10px 8px;border-bottom:1px solid #E7E5E4;text-align:left}
       th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
-      .m{font-size:11px;color:#57534E}
+      .m{font-size:12px;color:#57534E}
     </style></head><body>
-      <div class="h"><div><strong>ShiftPulse Payroll: ${user.tenant.name}</strong></div><div>Periode: <strong>${data.month}</strong></div></div>
+      <div class="h"><div><strong>ShiftPulse Payroll: ${escapeHtml(user.tenant.name)}</strong></div><div>Periode: <strong>${escapeHtml(data.month)}</strong></div></div>
       <table><thead><tr><th>Karyawan</th><th class="n">Gaji Pokok</th><th class="n">Tunjangan</th><th class="n">Lembur</th><th class="n">Potongan</th><th class="n">Total Diterima</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table>
     </body></html>`);
@@ -330,9 +333,11 @@ export function PayrollTab({
 export function AnalyticsTab({
   isEn,
   onToast,
+  refreshSignal = 0,
 }: {
   isEn: boolean;
   onToast: (tone: 'success' | 'danger', msg: string) => void;
+  refreshSignal?: number;
 }) {
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -345,7 +350,7 @@ export function AnalyticsTab({
         onToast('danger', err instanceof Error ? err.message : 'Gagal memuat analitik.'),
       )
       .finally(() => setLoading(false));
-  }, [onToast]);
+  }, [onToast, refreshSignal]);
 
   if (loading) {
     return (
@@ -408,7 +413,7 @@ export function AnalyticsTab({
                   gap: 6,
                 }}
               >
-                <span className="tabular" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                <span className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                   {day.total > 0 ? day.total : ''}
                 </span>
                 <div
@@ -431,7 +436,7 @@ export function AnalyticsTab({
                     <div style={{ height: onTimeH, background: 'var(--success-border)' }} />
                   ) : null}
                 </div>
-                <span className="tabular" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
+                <span className="tabular" style={{ fontSize: 11.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                   {day.label}
                 </span>
               </div>
@@ -530,10 +535,12 @@ export function RosterAndSwapTab({
   isEn,
   canEditRoster,
   onToast,
+  refreshSignal = 0,
 }: {
   isEn: boolean;
   canEditRoster: boolean;
   onToast: (tone: 'success' | 'danger', msg: string) => void;
+  refreshSignal?: number;
 }) {
   const [roster, setRoster] = useState<RosterResponse | null>(null);
   const [swaps, setSwaps] = useState<ShiftSwapItem[]>([]);
@@ -558,7 +565,7 @@ export function RosterAndSwapTab({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshSignal]);
 
   const handleAssignDay = async (
     userId: string,
@@ -641,7 +648,7 @@ export function RosterAndSwapTab({
                   <tr key={row.user.id}>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ fontWeight: 700 }}>{row.user.fullName}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                         {row.user.branch?.name ?? '-'}
                       </div>
                     </td>
@@ -651,7 +658,7 @@ export function RosterAndSwapTab({
                         <td key={day.dayOfWeek} style={{ minWidth: 112 }}>
                           <select
                             className="sp-select"
-                            style={{ minHeight: 36, fontSize: 12, padding: '4px 8px' }}
+                            style={{ minHeight: 40, fontSize: 12, padding: '6px 8px' }}
                             disabled={!canEditRoster || savingCell === cellKey}
                             value={day.shift?.id ?? ''}
                             onChange={(e) =>
@@ -720,7 +727,7 @@ export function RosterAndSwapTab({
                           <button
                             type="button"
                             className="sp-btn sp-btn-danger"
-                            style={{ minHeight: 32, padding: '0 10px', fontSize: 12 }}
+                            style={{ minHeight: 40, padding: '0 12px', fontSize: 12 }}
                             onClick={() => void handleReviewSwap(sw.id, 'REJECTED')}
                           >
                             {isEn ? 'Reject' : 'Tolak'}
@@ -728,7 +735,7 @@ export function RosterAndSwapTab({
                           <button
                             type="button"
                             className="sp-btn sp-btn-primary"
-                            style={{ minHeight: 32, padding: '0 10px', fontSize: 12 }}
+                            style={{ minHeight: 40, padding: '0 12px', fontSize: 12 }}
                             onClick={() => void handleReviewSwap(sw.id, 'APPROVED')}
                           >
                             {isEn ? 'Approve' : 'Setujui'}
